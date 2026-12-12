@@ -19,6 +19,7 @@ pub(all) struct CaseSuite {
   cases : Array[ReplayCase]
   runs : Int
   advisory_only : Bool
+  require_coverage : Array[String]
 }
 
 ///|
@@ -63,7 +64,7 @@ pub fn parse_suite(text : String, comparison~ : Bool) -> CaseSuite raise {
   let root = expect_object(parse_strict(text, "cases file"), "cases file")
   reject_unknown(
     root,
-    ["$schema", "version", "cases", "runs", "advisory_only"],
+    ["$schema", "version", "cases", "runs", "advisory_only", "require_coverage"],
     "cases file",
   )
   if root.get("$schema") is Some(schema) {
@@ -83,6 +84,21 @@ pub fn parse_suite(text : String, comparison~ : Bool) -> CaseSuite raise {
     None | Some(Json::False) => false
     Some(Json::True) => true
     _ => raise GateError("Cases file 'advisory_only' must be a boolean.")
+  }
+  let require_coverage = []
+  if root.get("require_coverage") is Some(value) {
+    for entry in expect_array(value, "require_coverage") {
+      let kind = expect_string(entry, "required coverage")
+      if !["scope", "violation", "compliant", "review"].contains(kind) {
+        raise GateError(
+          "Unknown coverage requirement '\{sanitize_line(kind)}'.",
+        )
+      }
+      if require_coverage.contains(kind) {
+        raise GateError("Duplicate coverage requirement '\{kind}'.")
+      }
+      require_coverage.push(kind)
+    }
   }
   let cases = expect_array(field(root, "cases", "cases file"), "cases")
   if cases.is_empty() {
@@ -154,7 +170,7 @@ pub fn parse_suite(text : String, comparison~ : Bool) -> CaseSuite raise {
       outcomes,
     })
   }
-  { cases: out, runs, advisory_only, }
+  { cases: out, runs, advisory_only, require_coverage, }
 }
 
 ///|

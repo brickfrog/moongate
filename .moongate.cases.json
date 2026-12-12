@@ -3,6 +3,7 @@
   "version": 1,
   "runs": 3,
   "advisory_only": true,
+  "require_coverage": ["compliant"],
   "cases": [
     {
       "id": "pr_01",
@@ -232,13 +233,22 @@
       "expect": {}
     },
     {
-      "id": "replay_action",
-      "base": "f2d912b9a0b83a1a3415016ed9d70537d69c1897",
-      "head": "38103de95e9708d791d24cc9fef3deb48791ba9f",
+      "id": "introduce_action",
+      "base": "b005fd5e61c218ce9264273b30efe6ef804f6001",
+      "head": "1562efaee4e244e58e9a54caf395aeb204f6bd9a",
       "expect": {
         "no_runtime_rule_authoring": {
           "paths": [
-            "dist/index.js"
+            "dist/index.js",
+            "src/cli/cli.mbt",
+            "src/host/host.mbt",
+            "src/host/js/js.mbt",
+            "src/runner/git.mbt",
+            "src/runner/jev.mbt",
+            "src/runner/check.mbt",
+            "src/cmd/moongate/main.mbt",
+            "src/host/native/native.mbt",
+            "src/cmd/moongate-js/main.mbt"
           ],
           "context": []
         }

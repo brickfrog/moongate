@@ -20,6 +20,34 @@ priv struct Assessment {
 } derive(ToJson)
 
 ///|
+/// Never credit a new policy for an improvement if the baseline was missing
+/// responses, lacked the rule or could not prepare the evidence.
+priv struct OutcomeComparison {
+  mut compared : Int
+  mut improved : Int
+  mut regressed : Int
+  mut unscored : Int
+} derive(ToJson)
+
+///|
+fn OutcomeComparison::add(
+  self : OutcomeComparison,
+  before : Assessment,
+  after : Assessment,
+) -> Unit {
+  if before.runs.is_empty() || after.runs.is_empty() {
+    self.unscored += 1
+    return
+  }
+  self.compared += 1
+  if before.status == "mismatch" && after.status == "matched" {
+    self.improved += 1
+  } else if before.status == "matched" && after.status == "mismatch" {
+    self.regressed += 1
+  }
+}
+
+///|
 fn Assessment::summary(self : Assessment) -> String {
   if self.detail is Some(message) {
     return message
@@ -60,10 +88,13 @@ fn Assessment::describe(
 /// denominators. An unavailable example is always counted separately.
 priv struct RuleScore {
   thresholds : @core.ThresholdEvidence
+  mut selected : Int
+  mut scope_matched : Int
   mut unscored : Int
   mut scored : Int
   mut runs : Int
   mut mismatched : Int
+  mut repeated : Int
   mut unstable : Int
   mut violations : Int
   mut caught : Int
@@ -80,10 +111,13 @@ priv struct RuleScore {
 fn RuleScore::new() -> RuleScore {
   {
     thresholds: @core.ThresholdEvidence::new(),
+    selected: 0,
+    scope_matched: 0,
     unscored: 0,
     scored: 0,
     runs: 0,
     mismatched: 0,
+    repeated: 0,
     unstable: 0,
     violations: 0,
     caught: 0,
@@ -105,6 +139,9 @@ fn RuleScore::add(self : RuleScore, result : Assessment) -> Unit {
   }
   self.scored += 1
   self.runs += result.runs.length()
+  if result.runs.length() > 1 {
+    self.repeated += 1
+  }
   let matched = result.status == "matched"
   if !matched {
     self.mismatched += 1
@@ -150,7 +187,21 @@ fn RuleScore::describe(
   out : StringBuilder,
 ) -> Unit {
   out.write_string(
-    "  \{id}: \{self.scored} scored, \{self.unscored} unscored, \{self.runs} runs, \{self.mismatched} mismatched, \{self.unstable} unstable\n",
+    "  \{id}: selected on \{self.selected} changes, \{self.scope_matched} exact scope matches\n",
+  )
+  if self.scored == 0 && self.unscored == 0 {
+    if self.selected == 0 {
+      out.write_string(
+        "    No matching change. Check the globs or add an example.\n",
+      )
+    } else {
+      out.write_string("    No labeled outcomes for this rule.\n")
+    }
+    return
+  }
+  let runs = if self.runs == 1 { "1 run" } else { "\{self.runs} runs" }
+  out.write_string(
+    "    \{self.scored} scored, \{self.unscored} unscored, \{runs}, \{self.mismatched} mismatched, \{self.unstable} unstable\n",
   )
   if self.violations == 0 {
     out.write_string(
@@ -158,7 +209,7 @@ fn RuleScore::describe(
     )
   } else {
     out.write_string(
-      "    Caught \{self.caught}/\{self.violations} violations on every run. \{self.wrong_passes} passed at least once.\n",
+      "    Known violations caught on every run: \{self.caught}/\{self.violations}. Incorrect passes on at least one run: \{self.wrong_passes}.\n",
     )
   }
   if self.clean == 0 {
@@ -167,30 +218,36 @@ fn RuleScore::describe(
     )
   } else {
     out.write_string(
-      "    Interrupted \{self.interrupted}/\{self.clean} clean changes, including \{self.false_alarms} false alarms.\n",
+      "    Clean changes interrupted: \{self.interrupted}/\{self.clean}. False alarms: \{self.false_alarms}.\n",
     )
   }
   if self.review > 0 {
     out.write_string(
-      "    Sent \{self.sent_to_review}/\{self.review} ambiguous changes to review on every run.\n",
+      "    Ambiguous changes sent to review on every run: \{self.sent_to_review}/\{self.review}.\n",
     )
   }
   if self.insufficient_evidence > 0 {
     out.write_string(
-      "    Jev reported insufficient evidence in \{self.insufficient_evidence} cases.\n",
+      "    Cases where Jev reported insufficient evidence: \{self.insufficient_evidence}.\n",
     )
   }
   if self.mismatched > 0 {
     if self.thresholds.conflict() is Some(reason) {
       out.write_string("    Thresholds alone cannot resolve this. \{reason}\n")
-    } else if self.thresholds.strictest() is Some(limits) {
+    } else if self.violations > 0 &&
+      self.clean > 0 &&
+      self.thresholds.strictest() is Some(limits) {
       out.write_string(
         "    The strictest cutoffs fitting these runs are \{limits.min_probability} probability and \{limits.min_confidence} confidence. Test on new cases before changing policy.\n",
       )
     }
   }
-  if self.scored > 0 && self.runs == self.scored {
+  if self.scored > 0 && self.repeated == 0 {
     out.write_string("    One run per case. Repeatability is unknown.\n")
+  } else if self.repeated < self.scored {
+    out.write_string(
+      "    Repeatability was tested on \{self.repeated}/\{self.scored} scored examples.\n",
+    )
   }
 }
 
@@ -259,9 +316,12 @@ fn Plan::assess(
   let digests : Map[Int, String] = Map([])
   for item in self.items {
     let id = item.rule.id
-    guard entry.outcomes.get(id) is Some(outcome) && item.route is Ready(index) else {
-      continue
+    guard item.route is Ready(index) else { continue }
+    scores[id].selected += 1
+    if entry.expect is Some(expected) && expected.get(id) == scope.get(id) {
+      scores[id].scope_matched += 1
     }
+    guard entry.outcomes.get(id) is Some(outcome) else { continue }
     let batch = self.batches[index]
     let digest = match digests.get(index) {
       Some(key) => key

@@ -25,6 +25,10 @@ test "expected decisions are optional, explicit and separate from Jev labels" {
       ("compliant", "pass"),
       ("\"review\"", "null"),
       ("runs", "repeat"),
+      ("\"runs\":3", "\"require_coverage\":[\"scope\",\"scope\"]"),
+      ("\"runs\":3", "\"require_coverage\":[\"insufficient_evidence\"]"),
+      ("\"runs\":3", "\"require_coverage\":false"),
+      ("\"runs\":3", "\"$schema\":true"),
     ] {
     try parse_suite(fixture.replace_all(old~, new~), comparison=false) catch {
       _ => ()

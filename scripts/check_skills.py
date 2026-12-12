@@ -24,7 +24,7 @@ def check_schemas() -> None:
         schema = json.loads((refs / f"{schema_name}.schema.json").read_text())
         jsonschema.Draft202012Validator.check_schema(schema)
         validator = jsonschema.Draft202012Validator(schema)
-        for path in [pathlib.Path(root_file), *pathlib.Path("examples").glob(f"*/{example_file}")]:
+        for path in [pathlib.Path(root_file), *pathlib.Path("examples").rglob(example_file)]:
             validator.validate(json.loads(path.read_text()))
 
 

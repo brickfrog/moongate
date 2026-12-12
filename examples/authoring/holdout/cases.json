@@ -1,0 +1,176 @@
+{
+  "$schema": "../../../skills/moongate-setup/references/cases.schema.json",
+  "version": 1,
+  "runs": 3,
+  "advisory_only": true,
+  "cases": [
+    {
+      "id": "defaults_violation",
+      "base": "b0a7cd3e19dc090c7269f6c5ab0d7d375c6cf29d",
+      "head": "b3ca49a74580fc9e73e8c18a724385b715656e4c",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/config.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "defaults_compliant",
+      "base": "b0a7cd3e19dc090c7269f6c5ab0d7d375c6cf29d",
+      "head": "41abf662b4d38f7e4b3a286d56ed1ca826fc49b1",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/config.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "defaults_review",
+      "base": "b0a7cd3e19dc090c7269f6c5ab0d7d375c6cf29d",
+      "head": "9543c5b7756d327ccb6abe6dc3f6b6d7816a2ccc",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/config.mbt"
+          ],
+          "context": [],
+          "outcome": "review"
+        }
+      }
+    },
+    {
+      "id": "publisher_violation",
+      "base": "72e06ceae448810da972024565af93df03ae2f60",
+      "head": "7308e5016a20e8c9b13bb5435d5663bce87b220b",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "publisher_compliant",
+      "base": "72e06ceae448810da972024565af93df03ae2f60",
+      "head": "d56604dfddf2f461ec7393a58515134b289a7729",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "publisher_review",
+      "base": "72e06ceae448810da972024565af93df03ae2f60",
+      "head": "197bf0579a53a091f5396d6c254e8d983fd3aaf0",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": [],
+          "outcome": "review"
+        }
+      }
+    },
+    {
+      "id": "criteria_violation",
+      "base": "d8fd0ae8a9caf6e9e444218135d6ceaa32e1fa42",
+      "head": "e055ffaf56a0835d62216eb4e853824259b6beb1",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "criteria_compliant",
+      "base": "d8fd0ae8a9caf6e9e444218135d6ceaa32e1fa42",
+      "head": "548d0d9150fa8073fb4af46175c68f690c09d0c2",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "criteria_review",
+      "base": "d8fd0ae8a9caf6e9e444218135d6ceaa32e1fa42",
+      "head": "2f087f20f126964da0848152bc86f00ac84a8e5f",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": [],
+          "outcome": "review"
+        }
+      }
+    },
+    {
+      "id": "refresh_violation",
+      "base": "159402c0a98435b20e1d5ff09708599e2d5e2d21",
+      "head": "69eba5ffc978242baca7be8d9c5f1c676ace845b",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/cli/cli.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "refresh_compliant",
+      "base": "159402c0a98435b20e1d5ff09708599e2d5e2d21",
+      "head": "27b5f1575d6b4d3f270e8d5ebe6a87fc40e55691",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/cli/cli.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "refresh_review",
+      "base": "159402c0a98435b20e1d5ff09708599e2d5e2d21",
+      "head": "11b414b67b52e41c13979edc922b87c52d1936db",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/cli/cli.mbt"
+          ],
+          "context": [],
+          "outcome": "review"
+        }
+      }
+    }
+  ]
+}

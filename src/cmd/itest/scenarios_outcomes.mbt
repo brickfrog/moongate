@@ -60,12 +60,43 @@ async fn test_outcomes(fixture : Fixture) -> Unit {
     fixture.requests.length() == before,
     clip(broken.stderr),
   )
+  let all_kinds = cases.replace_all(
+    old="\"version\": 1",
+    new="\"version\": 1, \"require_coverage\": [\"scope\",\"violation\",\"compliant\",\"review\"]",
+  )
+  repo.write(".moongate.cases.json", all_kinds)
+  let extra = rule([("id", "new_rule"), ("globs", strings(["docs/**"]))])
+  repo.write(".moongate.json", config([rule([]), extra]))
+  let uncovered = run_cli(
+    repo,
+    ["record", "--max-requests", "3"],
+    base_url=origin,
+  )
+  expect_exit("coverage is checked before recording", uncovered, 2)
+  check(
+    "missing labels name the untested rule without spending",
+    uncovered.stderr.contains("new_rule") && fixture.requests.length() == before,
+    clip(uncovered.stderr),
+  )
   for label in ["compliant", "violation", "insufficient_evidence"] {
     fixture.queue_json(response([(id, decisive(label))]))
   }
   let saved = run_cli(repo, cmd, base_url=origin)
   expect_exit("record using policy from a fixed commit", saved, 0)
   repo.write(".moongate.answers.json", saved.stdout)
+  let missing = run_cli(repo, ["replay", "--format", "json"], key=None)
+  expect_exit(
+    "a rule outside all saved scopes fails required coverage", missing, 1,
+  )
+  let doc = report(missing)
+  check(
+    "the coverage report separates a rule without examples from failed decisions",
+    array_of(field(doc, "policy_mismatches")).length() == 4 &&
+    field(field(field(doc, "scores"), "new_rule"), "selected") ==
+    Json::number(0) &&
+    field(field(field(doc, "scores"), id), "scope_matched") == Json::number(3),
+    clip(missing.stdout),
+  )
   let replay = ["replay", "--config-ref", base]
   let actual = run_cli(repo, replay + ["--format", "json"], key=None)
   expect_exit("confident mistakes fail despite advisory severity", actual, 1)

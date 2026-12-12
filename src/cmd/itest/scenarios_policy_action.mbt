@@ -44,6 +44,9 @@ async fn test_policy_action(fixture : Fixture) -> Unit {
   check(
     "summary reports scored cases without executable Markdown, commands or source",
     markdown.contains("### Policy tests passed") &&
+    markdown.contains("| Current | no_secret_logging | 1/1 | — | 0/1 | — | — | 0 |") &&
+    markdown.contains("Detection is untested.") &&
+    markdown.contains("<summary>Full replay report</summary>") &&
     markdown.contains("1 scored") &&
     markdown.contains("\n    case ") &&
     !result.stdout.contains("##[") &&
@@ -77,8 +80,19 @@ async fn test_policy_action(fixture : Fixture) -> Unit {
   check(
     "candidate comes from the workspace",
     compared.stdout.contains("min_probability 0.9 -> 0.91") &&
+    compared.stdout.contains("| Previous | no_secret_logging") &&
     compared.stdout.contains("Previous:"),
     clip(compared.stdout),
+  )
+  let local_result = run_action(
+    explicit + [("BASELINE", "candidate.json")],
+    env,
+  )
+  expect_exit("Action also accepts a local baseline", local_result, 0)
+  check(
+    "Action exposes the paired improvement",
+    local_result.stdout.contains("1 improved"),
+    clip(local_result.stdout),
   )
   repo.write("answers.json", "{}")
   let incomplete = run_action(explicit, env)

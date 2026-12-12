@@ -37,8 +37,8 @@ if (mode !== "replay" && mode !== "check") {
 if (mode === "check" && (base === "" || head === "")) {
   fail("Both 'base' and 'head' inputs are required.");
 }
-if (mode === "check" && ["cases", "answers", "against"].some(name => input(name, ""))) {
-  fail("The cases, answers and against inputs require replay mode.");
+if (mode === "check" && ["cases", "answers", "against", "baseline"].some(name => input(name, ""))) {
+  fail("The cases, answers, against and baseline inputs require replay mode.");
 }
 
 const repository = path.resolve(input("repository", "."));
@@ -99,8 +99,8 @@ if (mode === "replay") {
 // preserving the distinction between a failed assertion and a broken test.
 function replayPolicy() {
   const { spawnSync } = require("node:child_process");
-  const args = [path.join(__dirname, "moongate.js"), "replay", "--require-expectations"];
-  for (const name of ["config", "cases", "answers", "against"]) {
+  const args = [path.join(__dirname, "moongate.js"), "replay", "--require-expectations", "--format", "markdown"];
+  for (const name of ["config", "cases", "answers", "against", "baseline"]) {
     const value = input(name, "");
     if (value) args.push("--" + name, value);
   }
@@ -113,20 +113,21 @@ function replayPolicy() {
     fail("Could not complete policy replay.");
   }
   // Treat case names and paths as data in both workflow commands and Markdown.
-  const log = (result.stdout + result.stderr).replace(/##\[/g, "## [")
+  const log = result.stdout.replace(/##\[/g, "## [")
     .replace(/^(\s*)::/gm, "$1: :");
   process.stdout.write(log);
+  if (result.stderr) process.stderr.write(result.stderr.replace(/##\[|::/g, " "));
   const title = ["Policy tests passed", "Policy tests failed", "Policy tests incomplete"][result.status];
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (summary) {
-    const bytes = Buffer.from(log);
-    const body = bytes.length > 64000
-      ? bytes.subarray(0, 31000).toString() + "\n\n… Full report in the workflow log …\n\n"
-        + bytes.subarray(-31000).toString()
-      : log;
+    let body = log || "### " + title + "\n\nSee the workflow log for diagnostics.\n";
+    if (Buffer.byteLength(body) > 64000) {
+      const intro = body.split("\n<details>\n", 1)[0];
+      body = Buffer.from(intro).subarray(0, 63000).toString()
+        + "\n\nSee the workflow log for the full report.\n";
+    }
     try {
-      require("node:fs").appendFileSync(summary,
-        "### " + title + "\n\n    " + body.replace(/\r\n?|\n/g, "\n    ") + "\n\n");
+      require("node:fs").appendFileSync(summary, body + "\n");
     } catch {
       fail("Could not write the policy test summary.");
     }

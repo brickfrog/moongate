@@ -124,11 +124,6 @@ fn build_command() -> @argparse.Command {
       long="config-ref",
       about="Read the candidate policy from this commit",
     ),
-    @argparse.OptionArg(
-      "format",
-      long="format",
-      about="Output format: text or json",
-    ),
   ]
   let replay = @argparse.Command(
     "replay",
@@ -137,7 +132,7 @@ fn build_command() -> @argparse.Command {
       @argparse.FlagArg(
         "require-expectations",
         long="require-expectations",
-        about="Require an explicit scope in every case even with --against",
+        about="Require an explicit scope in every case even when comparing policies",
       ),
     ],
     options=(suite_options +
@@ -148,9 +143,19 @@ fn build_command() -> @argparse.Command {
           about="Compare with the policy at this commit",
         ),
         @argparse.OptionArg(
+          "baseline",
+          long="baseline",
+          about="Compare with a local policy file instead of a commit",
+        ),
+        @argparse.OptionArg(
           "answers",
           long="answers",
           about="Recorded answers (default .moongate.answers.json)",
+        ),
+        @argparse.OptionArg(
+          "format",
+          long="format",
+          about="Output format: text, json or markdown",
         ),
       ])[:],
   )
@@ -168,6 +173,11 @@ fn build_command() -> @argparse.Command {
           "max-requests",
           long="max-requests",
           about="Allow up to N API calls and print the answers file as JSON",
+        ),
+        @argparse.OptionArg(
+          "format",
+          long="format",
+          about="Preview format: text or json",
         ),
       ])[:],
   )
@@ -358,8 +368,8 @@ async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
 ///|
 async fn run_replay(matches : @argparse.Matches) -> Int {
   let format = single(matches, "format", "text")
-  if format != "text" && format != "json" {
-    emit_err("replay supports only text and json output.\n")
+  if format != "text" && format != "json" && format != "markdown" {
+    emit_err("replay supports text, json and markdown output.\n")
     return 2
   }
   let report = @runner.replay(
@@ -370,7 +380,9 @@ async fn run_replay(matches : @argparse.Matches) -> Int {
       against: optional(matches, "against"),
     },
     answers_path?=optional(matches, "answers"),
+    baseline_path?=optional(matches, "baseline"),
     require_expectations=matches.flags.get("require-expectations") is Some(true),
+    markdown=format == "markdown",
   )
   if format == "json" {
     emit_out(report.json.stringify() + "\n")

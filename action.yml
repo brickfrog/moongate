@@ -1,4 +1,4 @@
-name: Moongate
+name: Moongate CI
 description: Test review policies against labeled Git changes offline, with optional live TypeSafe Jev review
 author: brickfrog
 
@@ -18,6 +18,9 @@ inputs:
     required: false
   against:
     description: Also score the policy at this commit during replay.
+    required: false
+  baseline:
+    description: Compare with a local policy file during replay. Mutually exclusive with against.
     required: false
   base:
     description: Required for check. Live review always reads policy from this commit.

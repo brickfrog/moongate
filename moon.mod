@@ -7,11 +7,11 @@ import {
   "moonbitlang/x@0.5.1",
 }
 
-description = "Semantic CI gatekeeper evaluating repository rules with TypeSafe Jev"
+description = "Test review policies against Git history and recorded TypeSafe Jev decisions"
 
 license = "Apache-2.0"
 
-keywords = ["ci", "code-review", "github-action", "typesafe"]
+keywords = ["ci", "code-review", "regression-testing", "github-action", "typesafe"]
 
 source = "src"
 

@@ -266,10 +266,26 @@ async fn test_attribute_and_driver_isolation(fixture : Fixture) -> Unit raise {
   let repo = new_repo()
   let marker = "\{repo.path}/marker.txt"
   repo.write(".moongate.json", config([rule([])]))
-  repo.write("src/a.py", "before\n")
+  repo.write("src/a.py", "shared\n\nbefore\n")
   let base = repo.commit("base")
-  repo.write("src/a.py", "after\n")
+  repo.write("src/a.py", "shared\n\nafter\n")
   repo.commit("head") |> ignore
+  let plan_args = ["plan", "--base", base, "--format", "json", "--include-requests"]
+  let original = run_cli(repo, plan_args, key=None)
+  expect_exit("standard Git diff preferences", original, 0)
+  for (setting, value) in [
+    ("core.abbrev", "12"), ("diff.noprefix", "true"),
+    ("diff.algorithm", "histogram"), ("diff.suppressBlankEmpty", "true"),
+    ("diff.interHunkContext", "100"),
+  ] {
+    repo.git(["config", setting, value]) |> ignore
+  }
+  let customized = run_cli(repo, plan_args, key=None)
+  check(
+    "Git display preferences do not change the production request",
+    customized.code == 0 && original.stdout == customized.stdout,
+    clip(customized.stdout),
+  )
   repo.git(["config", "diff.hostile.command", "sh -c 'touch \{marker}'"])
   |> ignore
   repo.git(["config", "diff.hostile.textconv", "sh -c 'touch \{marker}; cat'"])

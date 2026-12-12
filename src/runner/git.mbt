@@ -48,6 +48,7 @@ fn git_env() -> Map[String, String] raise {
     // key, so the whole prefix is dropped rather than one known name.
     if key == "TYPESAFE_API_KEY" ||
       key.has_prefix("INPUT_") ||
+      key == "GIT_DIFF_OPTS" ||
       key == "GIT_CONFIG_PARAMETERS" ||
       key == "GIT_CONFIG_COUNT" ||
       key.has_prefix("GIT_CONFIG_KEY_") ||
@@ -58,6 +59,9 @@ fn git_env() -> Map[String, String] raise {
   }
   clean["GIT_TERMINAL_PROMPT"] = "0"
   clean["GIT_PAGER"] = "cat"
+  // Keep Git's no-newline marker consistent when replaying on another host.
+  clean["LC_ALL"] = "C"
+  clean["LANGUAGE"] = "C"
   clean["GIT_NO_REPLACE_OBJECTS"] = "1"
   // Configured paths are exact filenames, never pathspecs: without this, '*',
   // '?' or a leading ':' in a path would silently resolve to other files.
@@ -415,8 +419,11 @@ pub async fn record_patch(record : ChangeRecord) -> String raise {
     blob_text(record.old_oid, record.key()) |> ignore
     blob_text(record.new_oid, record.key()) |> ignore
     let data = git_bytes([
-      "--no-pager", "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-      "--text", "--unified=20", record.old_oid, record.new_oid,
+      "--no-pager", "-c", "diff.suppressBlankEmpty=false", "diff",
+      "--no-ext-diff", "--no-textconv", "--no-color", "--text", "--unified=20",
+      "--inter-hunk-context=0", "--diff-algorithm=myers", "--indent-heuristic",
+      "--src-prefix=a/", "--dst-prefix=b/", "--full-index",
+      record.old_oid, record.new_oid,
     ])
     let text = decode_utf8(data, "git diff output")
     if text.is_empty() {
@@ -424,7 +431,15 @@ pub async fn record_patch(record : ChangeRecord) -> String raise {
         "Path '\{path}' changed content but produced no diff evidence.",
       )
     }
-    return text
+    // Even --abbrev=7 expands on a collision with an unrelated object. Keep
+    // the original wire format by shortening only the two display IDs in the
+    // index header. The diff header and evidence still name the full blobs.
+    let first = "diff --git a/\{record.old_oid} b/\{record.new_oid}\nindex "
+    let header = first + record.old_oid + ".." + record.new_oid
+    if !text.has_prefix(header) {
+      raise @core.GateError("Unexpected Git diff header for '\{path}'.")
+    }
+    return first + "\{record.old_oid[:7]}..\{record.new_oid[:7]}" + text[header.length():].to_owned()
   }
   if new_present {
     let text = blob_text(record.new_oid, record.key())

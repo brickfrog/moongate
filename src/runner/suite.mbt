@@ -45,12 +45,28 @@ fn policy_issues(
   policy : @core.Config,
 ) -> Array[String] {
   let issues = []
-  if suite.advisory_only {
-    for rule in policy.rules {
-      if rule.severity == @core.Blocking {
-        issues.push(
-          "\{rule.id} is blocking but this suite requires advisory rules.",
-        )
+  if !suite.require_coverage.is_empty() && policy.rules.is_empty() {
+    issues.push("Coverage was requested but the candidate has no rules.")
+  }
+  for rule in policy.rules {
+    if suite.advisory_only && rule.severity == @core.Blocking {
+      issues.push(
+        "\{rule.id} is blocking but this suite requires advisory rules.",
+      )
+    }
+    // Check the labels independently of model output. Scope assertions and
+    // per-run scoring will separately verify that each example actually works.
+    for kind in suite.require_coverage {
+      let covered = suite.cases.any(fn(entry) {
+        if kind == "scope" {
+          entry.expect is Some(scope) && scope.contains(rule.id)
+        } else {
+          entry.outcomes.get(rule.id) is Some(outcome) &&
+          outcome.label() == kind
+        }
+      })
+      if !covered {
+        issues.push("\{rule.id} has no required '\{kind}' example.")
       }
     }
   }

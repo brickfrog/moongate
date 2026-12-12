@@ -20,6 +20,13 @@
       "type": "boolean",
       "default": false
     },
+    "require_coverage": {
+      "description": "Require every candidate rule to have an explicit matching example of each listed kind. A scope example can also be labeled.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["scope", "violation", "compliant", "review"] },
+      "default": []
+    },
     "cases": {
       "type": "array",
       "minItems": 1,

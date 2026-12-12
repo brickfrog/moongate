@@ -231,6 +231,7 @@ async fn test_record(fixture : Fixture) -> Unit {
   check(
     "repeat changes and insufficient evidence count per example",
     field(row, "unstable") == Json::number(1) &&
+    field(row, "repeated") == Json::number(1) &&
     field(row, "scored") == Json::number(1) &&
     field(row, "runs") == Json::number(2) &&
     field(row, "caught") == Json::number(0) &&
@@ -255,8 +256,41 @@ async fn test_record(fixture : Fixture) -> Unit {
     field(field(field(result, "scores"), id), "caught") == Json::number(1) &&
     field(field(field(result, "previous_scores"), id), "unstable") ==
     Json::number(1) &&
-    field(result, "changed_cases") == Json::number(0),
+    field(result, "changed_cases") == Json::number(0) &&
+    field(field(result, "outcome_comparison"), "improved") == Json::number(1),
     clip(improved.stdout),
+  )
+  repo.write("baseline.json", relaxed)
+  let worse = run_cli(
+    repo,
+    replay + ["--config-ref", base, "--baseline", "baseline.json"],
+    key=None,
+  )
+  expect_exit("compare a file with a committed candidate", worse, 1)
+  let delta = field(report(worse), "outcome_comparison")
+  check(
+    "a regression counts once across repeats",
+    field(delta, "compared") == Json::number(2) &&
+    field(delta, "regressed") == Json::number(1) &&
+    field(delta, "improved") == Json::number(0),
+    clip(worse.stdout),
+  )
+  expect_exit(
+    "reject competing baseline options",
+    run_cli(repo, replay + ["--against", base, "--baseline", "baseline.json"]),
+    2,
+  )
+  repo.write("baseline.json", config([]))
+  let uncovered = run_cli(repo, replay + ["--baseline", "baseline.json"])
+  expect_exit(
+    "an unscored baseline does not block a working candidate", uncovered, 0,
+  )
+  let skipped = field(report(uncovered), "outcome_comparison")
+  check(
+    "untested outcomes cannot count as gains",
+    field(skipped, "improved") == Json::number(0) &&
+    field(skipped, "unscored") == Json::number(2),
+    clip(uncovered.stdout),
   )
   repo.write(
     ".moongate.json",
