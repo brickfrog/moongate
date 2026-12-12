@@ -43,7 +43,16 @@ priv struct Batch {
 
 ///|
 pub async fn plan(options : CheckOptions) -> Plan {
-  let prepared : Plan = {
+  let prepared = Plan::new()
+  prepared.collect(options) catch {
+    err => prepared.errors.push(@core.safe_message(err))
+  }
+  prepared
+}
+
+///|
+fn Plan::new() -> Plan {
+  {
     base: None,
     head: None,
     merge_base: None,
@@ -54,10 +63,6 @@ pub async fn plan(options : CheckOptions) -> Plan {
     unmatched: [],
     errors: [],
   }
-  prepared.collect(options) catch {
-    err => prepared.errors.push(@core.safe_message(err))
-  }
-  prepared
 }
 
 ///|
@@ -80,6 +85,22 @@ async fn Plan::collect(self : Plan, options : CheckOptions) -> Unit {
   let mb = merge_base(base, head)
   self.merge_base = Some(mb)
   let changes = raw_changes(mb, head)
+  self.select(config, base, head, mb, changes)
+}
+
+///|
+/// Both sides of a policy comparison see the very same immutable changes.
+async fn Plan::select(
+  self : Plan,
+  config : @core.Config,
+  base : String,
+  head : String,
+  mb : String,
+  changes : Array[ChangeRecord],
+) -> Unit {
+  // Replay prepares both sides directly from one resolved diff. Each must
+  // pack its own model, including when the names have equal byte lengths.
+  self.model = config.model
   let covered : Map[String, Unit] = Map([])
   let groups : Map[String, Group] = Map([])
   for rule in config.rules {
@@ -197,12 +218,7 @@ fn Plan::add_batch(
   state : Json,
   rules : Array[@core.Rule],
 ) -> Unit {
-  let body = build_request(self.model, state, rules[:]).stringify()
-  self.batches.push({
-    ids: rules.map(fn(rule) { rule.id }),
-    bytes: @utf8.encode(body).length(),
-    body,
-  })
+  self.batches.push(Batch::make(self.model, state, rules[:]))
 }
 
 ///|

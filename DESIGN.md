@@ -70,6 +70,7 @@ Findings are **advisory by default**. A rule blocks CI only when its author mark
 ```text
 moongate validate [--config PATH] [--format text|json|github]
 moongate plan --base REF [--head REF] [--config PATH] [--config-ref REF] [--format text|json] [--include-requests]
+moongate replay [--cases PATH] [--config PATH] [--config-ref REF] [--against REF] [--format text|json]
 moongate check --base REF [--head REF] [--config PATH] [--config-ref REF] [--format text|json|github]
 moongate --help | --version
 ```
@@ -78,7 +79,9 @@ Defaults: config `.moongate.json`, head `HEAD`, format `text`. `check` must run 
 
 Both `plan` and `check` call the same planner. It groups the projected change records and sorted context paths before reading file contents. It serializes each request once for transport. The offline command summarizes the batches without an API key and exits 2 for any unavailable evidence. Only the explicit JSON export includes bodies. The online command applies the severity policy below.
 
-Exit codes: `0` advisory/pass/not-applicable, `1` blocking violation, `2` configuration or operational failure. Missing configuration is always `2`; there is no silent skip.
+`replay` reads local cases from `.moongate.cases.json` by default. It resolves each policy once and prepares both plans against the same immutable merge base, head and change records. Exact patch and context sets are asserted per rule. Request comparison includes the question, model, grouping and evidence. No source bodies or answers are included in replay reports. Exit 1 signals a scope mismatch, and exit 2 signals invalid input or an incomplete candidate. A previous policy with unavailable evidence can be compared to a working candidate.
+
+For `check`, exit 0 covers advisory results, passes and inapplicable rules. A blocking violation exits 1. Configuration and operational failures exit 2.
 
 ---
 
@@ -142,7 +145,7 @@ The report is framed by `--- moongate report begin ---` and `--- moongate report
 
 `head_sha` comes from the report's resolved head object id, not from the `head` input. The check-runs API rejects a ref name, and a check must pin the commit that was actually evaluated.
 
-The check run's conclusion is derived from the exit code (0 success, 1 failure, 2 action_required), never computed separately. Annotations carry the runner's verdict, the rule source, and the model's raw answer, and point at the first path a rule selected with no invented line number. The API caps one request at 50 annotations. When more findings exist, the action creates an in-progress check with the first batch and appends the rest through updates. Only the final accepted batch completes the check with the evaluation's conclusion; a failed append leaves the check in progress and fails the job with exit 2.
+The check run's conclusion is derived from the exit code (0 success, 1 failure, 2 action_required), never computed separately. Accepted violations with one selected path use a file-level annotation anchored explicitly at line 1. Other findings, unavailable evidence and referrals appear in the summary. Workflow logs cover all outcomes and use finding text only for violations. A review identifies the failed thresholds or insufficient evidence. The API caps one request at 50 annotations. When more findings exist, the action creates an in-progress check with the first batch and appends the rest through updates. Only the final accepted batch completes the check with the evaluation's conclusion; a failed append leaves the check in progress and fails the job with exit 2.
 
 A failed publication fails the job with exit 2. A verdict nobody can see is worse than a red build.
 

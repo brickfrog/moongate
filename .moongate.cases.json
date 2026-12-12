@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "pr_01",
+      "base": "48d3a720859d76c8810f3c24a79dbcfddffa725b",
+      "head": "a48f83e268a628deb6971c87e1d429d24b3c5e58",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_02",
+      "base": "1562efaee4e244e58e9a54caf395aeb204f6bd9a",
+      "head": "5bf94f66a8c07bc05976659cdf99a9429eed85a1",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/policy.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_03",
+      "base": "8c8a94fc38ffcec2291ac0c1331c071e51dd18a2",
+      "head": "08a95c95ef41fd5d05d1141ad99d36b73629ab5d",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js",
+            "src/host/host.mbt",
+            "src/host/js/js.mbt",
+            "src/runner/git.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_04",
+      "base": "2b8071538b51d528a0ea661bc1ca46b52e00427b",
+      "head": "32fcf9edf18328aee2c477e999a7f7650004ace7",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/policy.mbt",
+            "src/core/report.mbt",
+            "src/core/types.mbt",
+            "src/runner/check.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_05",
+      "base": "7d4e0c01acbbc77d9bdf4db7f08d2a49f9e80cb2",
+      "head": "b19751390483bde754c7e23c9625cdf3af3963eb",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/check.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_06",
+      "base": "9b5c35dfc7154ed71de4dc263ef194b196d35a3e",
+      "head": "d9a0e4462c0955c337529dc49684750a5cd07248",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/json_unique.mbt",
+            "src/host/host.mbt",
+            "src/host/js/js.mbt",
+            "src/host/native/native.mbt",
+            "src/runner/jev.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_07",
+      "base": "a0a69e175f3c1774558c82a14d91b49da7c4d4f5",
+      "head": "8be15880e4aa96ef0baa57e8d1e4dccae855a47b",
+      "expect": {}
+    },
+    {
+      "id": "pr_08",
+      "base": "f6c5be8618e6ab6a99e482fbf81f60e51be13cf8",
+      "head": "6385740c3de3d1e7f53af002d8aba45f60d6a7c9",
+      "expect": {}
+    },
+    {
+      "id": "pr_09",
+      "base": "59648ceb0110018a2599f98e6150cbc77612b4ba",
+      "head": "a4892eff2612151bbe409de2c1cb77884a18d7e8",
+      "expect": {}
+    },
+    {
+      "id": "pr_10",
+      "base": "81be4db8599eb535a79885288abff28a8dee2a57",
+      "head": "be07bfdc0e2bf5018d2c29cccfc269889322c500",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/core/report.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_11",
+      "base": "8a2a9b67bca5f59b41a01116defb3952d72a0090",
+      "head": "f0fa8edf190edaf07cb492f3ed10846426cfeb16",
+      "expect": {}
+    },
+    {
+      "id": "pr_12",
+      "base": "89341135b5acd248d4f2eb26cb59b09ba0564faf",
+      "head": "7fb705cdf1a59b9b74a8d9580fc56be0ce247adf",
+      "expect": {}
+    },
+    {
+      "id": "pr_13",
+      "base": "105b501449b37412e2c4a0e3d8e60601ae44e84c",
+      "head": "d5cbfaa48b7601a8d1f837e3fd08066332c8838a",
+      "expect": {}
+    },
+    {
+      "id": "pr_14",
+      "base": "a0640da92533b71dc836ca5f5ac59162aaab501d",
+      "head": "c31e9da2b0b428a86ee2a8408caa27340c69898b",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js",
+            "src/cli/cli.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_15",
+      "base": "98849e5602b5c34deba2925602b82b864d1c5608",
+      "head": "b6a150ba07214704f4dc50d60b21fb1777082ded",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js",
+            "src/cli/cli.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_16",
+      "base": "c8742d198ca3114a21d7fed51fc852dbd9b88ab0",
+      "head": "0d2a49e755f0cbea81e64426affee3f3576474c3",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js",
+            "src/cli/cli.mbt"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_17",
+      "base": "a10b79e49c054a5dcf28a721b5a8b007c37996c5",
+      "head": "4279dc3906d2337f84ad5acb51d92fea4fcb79b4",
+      "expect": {}
+    },
+    {
+      "id": "pr_18",
+      "base": "f9487fd1913beecc1b55f2ea737b5703f11dd47a",
+      "head": "e8517fc0dd08b29fc131dc8ef6957b7cf0bfef29",
+      "expect": {}
+    },
+    {
+      "id": "pr_19",
+      "base": "e307fc882afd1385303eb1db205946c34069be21",
+      "head": "ccaa7f9144d38f28ef947d3058a7a4e10510f428",
+      "expect": {}
+    },
+    {
+      "id": "pr_20",
+      "base": "f72e7632604699a6ef0a619806e5e9e89f89e6eb",
+      "head": "ef50d4f691ffb24a85327b75ba8805703c96fab3",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": []
+        }
+      }
+    },
+    {
+      "id": "pr_21",
+      "base": "ef50d4f691ffb24a85327b75ba8805703c96fab3",
+      "head": "f5366d9a422ae1fca1fbb45cfa9d2fd247383006",
+      "expect": {}
+    }
+  ]
+}

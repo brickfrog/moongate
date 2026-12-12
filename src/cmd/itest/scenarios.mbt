@@ -5,6 +5,7 @@ async fn run_scenarios(fixture : Fixture) -> Unit {
   scenario("config rejections", () => test_config_rejections())
   scenario("offline plan", () => test_plan(fixture))
   scenario("plan budget", () => test_plan_budget(fixture))
+  scenario("policy replay", () => test_replay(fixture))
   scenario("result order", () => test_result_order_follows_config(fixture))
   scenario("literal context paths", () => test_context_paths_are_literal(fixture))
   scenario("glob and selection", () => test_glob_and_selection(fixture))
@@ -22,6 +23,7 @@ async fn run_scenarios(fixture : Fixture) -> Unit {
   scenario("action entry point", () => test_action_entry_point(fixture))
   scenario("large report", () => test_large_report_is_not_truncated(fixture))
   scenario("check run", () => test_action_publishes_a_check_run(fixture))
+  scenario("review summary", () => test_review_summary(fixture))
   scenario("check run overflow", () => test_check_run_annotation_overflow(fixture))
 }
 

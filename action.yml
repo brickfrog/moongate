@@ -27,7 +27,7 @@ inputs:
   github-token:
     description: >-
       Token with checks:write. Supplying it publishes a "Moongate" check run
-      with file annotations instead of only writing workflow log annotations.
+      with a summary and single-file findings in addition to the workflow log.
       A GitHub App installation token makes the check run appear under that
       app and lets branch protection require it by name.
     required: false

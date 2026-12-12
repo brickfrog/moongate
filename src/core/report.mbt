@@ -59,9 +59,8 @@ fn render_text(report : Report) -> String {
       }
       None => ()
     }
-    // The message is pre-authored finding text, so it must not appear under a
-    // compliant result, where a log reader would read it as a finding.
-    if result.status is (StatusViolation | StatusReview | StatusError) {
+    // Configured finding text is reserved for accepted violations.
+    if result.status == StatusViolation {
       out.write_string("  \{sanitize_line(result.message)}\n")
     }
     match result.detail {
@@ -214,12 +213,14 @@ fn render_github(report : Report) -> String {
     detail.write_string(
       match result.status {
         StatusViolation => "[violation] "
-        StatusReview => "[needs review] "
-        StatusError => "[not evaluated] "
+        StatusReview => "[needs review]"
+        StatusError => "[not evaluated]"
         _ => ""
       },
     )
-    detail.write_string(result.message)
+    if result.status == StatusViolation {
+      detail.write_string(result.message)
+    }
     match result.source {
       Some(source) => detail.write_string(" (source: \{source})")
       None => ()
