@@ -3,9 +3,12 @@
 /// invalidates the checks that would have followed it.
 async fn run_scenarios(fixture : Fixture) -> Unit {
   scenario("config rejections", () => test_config_rejections())
+  scenario("offline plan", () => test_plan(fixture))
+  scenario("plan budget", () => test_plan_budget(fixture))
   scenario("result order", () => test_result_order_follows_config(fixture))
   scenario("literal context paths", () => test_context_paths_are_literal(fixture))
   scenario("glob and selection", () => test_glob_and_selection(fixture))
+  scenario("rename across exclusion", () => test_rename_exclusion(fixture))
   scenario("merge base", () => test_merge_base(fixture))
   scenario("base policy", () => test_config_ref_policy(fixture))
   scenario("hostile paths", () => test_hostile_paths(fixture))

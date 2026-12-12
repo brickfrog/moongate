@@ -61,7 +61,7 @@ Findings are **advisory by default**. A rule blocks CI only when its author mark
 - Reads only committed objects: no working-tree content, no repository code execution, no Git hooks, external diff drivers, or textconv filters.
 - Emits GitHub annotations, machine-readable JSON, or text, with exit codes 0 / 1 / 2.
 - One source tree, two builds. `src/core`, `src/runner` and `src/cli` are target-neutral; `src/host` declares the services they need (process execution, HTTPS, filesystem, stdout, environment, exit) as a record of functions. `src/host/native` supplies them from `moonbitlang/async`; `src/host/js` supplies them from Node. Imports resolve per package, not per target, so each backend has to be its own package.
-- The GitHub Action runs the `--target js` build committed at `dist/moongate.js` (`runs: node20`). Callers need no MoonBit toolchain and no build step; CI fails if the committed bundle differs from a fresh build. The native binary remains the local and non-Actions path.
+- The GitHub Action runs the `--target js` build committed at `dist/moongate.js` (`runs: node24`). Callers need no MoonBit toolchain and no build step; CI fails if the committed bundle differs from a fresh build. The native binary remains the local and non-Actions path.
 
 ---
 
@@ -69,11 +69,14 @@ Findings are **advisory by default**. A rule blocks CI only when its author mark
 
 ```text
 moongate validate [--config PATH] [--format text|json|github]
+moongate plan --base REF [--head REF] [--config PATH] [--config-ref REF] [--format text|json] [--include-requests]
 moongate check --base REF [--head REF] [--config PATH] [--config-ref REF] [--format text|json|github]
 moongate --help | --version
 ```
 
 Defaults: config `.moongate.json`, head `HEAD`, format `text`. `check` must run from the repository root. With `--config-ref`, policy is read from that commit's tree, never the working tree, so a pull request cannot weaken the rules judging it.
+
+Both `plan` and `check` call the same planner. It groups the projected change records and sorted context paths before reading file contents. It serializes each request once for transport. The offline command summarizes the batches without an API key and exits 2 for any unavailable evidence. Only the explicit JSON export includes bodies. The online command applies the severity policy below.
 
 Exit codes: `0` advisory/pass/not-applicable, `1` blocking violation, `2` configuration or operational failure. Missing configuration is always `2`; there is no silent skip.
 
@@ -150,6 +153,7 @@ An installation token from a GitHub App changes the check run's identity, nothin
 ## 7. Evidence discipline
 
 - Changes come from `git diff --raw -z` between the single merge base and head; multiple or missing merge bases fail with exit 2.
+- A move between a selected path and an unselected path contributes only the selected deletion or addition.
 - Patches are generated from the exact recorded blob object ids, so a path filter can never pull in excluded descendants after a file becomes a directory.
 - Binary, invalid-UTF-8, symlink, submodule, oversized (>8 MiB) and non-regular selected files stop that rule from being evaluated instead of being silently dropped; the rule's severity decides whether the run fails. A rule can exclude them explicitly.
 - Each rule's evidence is one indivisible unit: a cross-file rule is never split into independently passing fragments. A unit over the 65536-byte request budget leaves that rule unevaluated, reported by severity. The budget is measured, not guessed: `jev-1.13.0` accepted a 149053-byte body (32827 input tokens) and rejected 152935 bytes with `max_tokens_exceeded`, and no transport limit appears below 8 MiB. 65536 bytes assumes a pessimistic 2 bytes per token against that ceiling; it is a byte guard, not a token count.
