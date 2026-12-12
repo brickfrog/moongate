@@ -73,6 +73,16 @@ jobs:
             replay > "$RUNNER_TEMP/native-replay.txt"
           diff -u "$RUNNER_TEMP/js-replay.txt" "$RUNNER_TEMP/native-replay.txt"
 
+      - name: Show the effect of a policy edit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$BASE_SHA" HEAD -- .moongate.json; then
+            node dist/moongate.js replay --against "$BASE_SHA"
+          fi
+
       - name: Skill frontmatter parses as YAML
         run: |
           python3 -m pip install --quiet pyyaml

@@ -122,8 +122,18 @@ async fn test_replay(fixture : Fixture) -> Unit {
     "routing change needs no fresh requests",
     text_of(field(report(threshold_change), "changed_cases")) == "0" &&
     text_of(field(report(threshold_change), "policy_changed")) == "true" &&
-    text_of(field(report(threshold_change), "asserted")) == "0",
+    text_of(field(report(threshold_change), "asserted")) == "0" &&
+    threshold_change.stdout.contains("min_probability 0.9 -> 0.8") &&
+    threshold_change.stdout.contains("min_confidence 0.8 -> 0.7"),
     clip(threshold_change.stdout),
+  )
+  repo.write(".moongate.json", config([rule([("severity", "blocking")])]))
+  let blocking = run_cli(repo, compare)
+  check(
+    "a stronger gate is visible even without new evidence",
+    text_of(field(report(blocking), "changed_cases")) == "0" &&
+    blocking.stdout.contains("severity advisory -> blocking"),
+    clip(blocking.stdout),
   )
   repo.write(
     ".moongate.json",
@@ -136,6 +146,8 @@ async fn test_replay(fixture : Fixture) -> Unit {
   check(
     "prompt-only changes require fresh answers",
     text_of(field(report(edited), "changed_cases")) == "1" &&
+    edited.stdout.contains("question changed") &&
+    !edited.stdout.contains("Does this change") &&
     field(array_of(field(report(edited), "cases"))[0], "scope_changes") ==
     Json::array([]),
     clip(edited.stdout),

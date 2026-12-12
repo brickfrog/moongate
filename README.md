@@ -226,7 +226,7 @@ Put cases in `.moongate.cases.json` or pass `--cases PATH`. Each case names a pa
 
 - `paths` lists changed files. `context` lists whole companion files and defaults to an empty list. Order does not matter. An unexpected rule or file fails the test.
 - `"expect": {}` asserts that the change should send no requests. A missing `expect` is allowed only with `--against`, where it means inspect this case without asserting a scope.
-- In a comparison, `+` means newly included, and `-` means removed. For a mismatch the reference is the expected scope. The report also flags changed request bytes, including a different question with identical file selection. A threshold-only edit can change a decision while leaving the request identical.
+- In a comparison, `+` means newly included, and `-` means removed. For a mismatch the reference is the expected scope. The report also flags changed request bytes, including a different question with identical file selection. The comparison shows changes to severity and thresholds even when every sampled request stays identical. Scope assertions alone do not prevent switching to blocking or changing a threshold.
 - Exit 0 means all candidate assertions held. Exit 1 means a scope mismatch. Exit 2 means invalid input, unavailable history or incomplete candidate evidence. The report shows unavailable evidence in the previous policy separately so a fix can pass.
 - A replay compares selection and serialized requests. It sends nothing to Jev and makes no claim about accuracy. Review changes to the cases alongside changes to the policy. Keep a known mistake, its fix and an unrelated change as controls for any live evaluation.
 
