@@ -1,0 +1,67 @@
+[
+  {
+    "name": "planner",
+    "hash": "cf72d9d9cb9c9eedaa658ede8da0af8ab6a277af69e9cda4cd3501b5710e9f41",
+    "model": "jev-1.13.0",
+    "label": "compliant",
+    "confidence": 1,
+    "p": {
+      "violation": 0,
+      "compliant": 1,
+      "insufficient_evidence": 0
+    },
+    "tokens": 18213
+  },
+  {
+    "name": "feedback",
+    "hash": "5c8b55dd126a78d42a596a9dc910f0051f438d11f106963fc0f8a2331957fc33",
+    "model": "jev-1.13.0",
+    "label": "compliant",
+    "confidence": 1,
+    "p": {
+      "violation": 0,
+      "compliant": 1,
+      "insufficient_evidence": 0
+    },
+    "tokens": 5349
+  },
+  {
+    "name": "introduced",
+    "hash": "444f1c184a7d8691db4149f93afdc6df4ba5899825590bb67b96c9466d17680c",
+    "model": "jev-1.13.0",
+    "label": "violation",
+    "confidence": 0.96,
+    "p": {
+      "violation": 0.97,
+      "compliant": 0.01,
+      "insufficient_evidence": 0.02
+    },
+    "tokens": 1383
+  },
+  {
+    "name": "clean",
+    "hash": "065f8a0af039d0da39d82f6ba5c857dd5c55294eec337d2fd1c73e3e371dbb88",
+    "model": "jev-1.13.0",
+    "label": "compliant",
+    "confidence": 0.97,
+    "p": {
+      "violation": 0.01,
+      "compliant": 0.98,
+      "insufficient_evidence": 0.01
+    },
+    "tokens": 1343
+  },
+  {
+    "name": "ambiguous",
+    "hash": "bac2febfccc07074333d0e8b112b75b953305fc923d0693a03f0699d98111a0f",
+    "model": "jev-1.13.0",
+    "label": "violation",
+    "confidence": 0.33,
+    "p": {
+      "violation": 0.55,
+      "compliant": 0.03,
+      "insufficient_evidence": 0.42
+    },
+    "tokens": 1249
+  }
+]

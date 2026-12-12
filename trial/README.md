@@ -108,3 +108,39 @@ The candidate interrupted zero and caught all four simulated authoring changes
 in every round. Plain Git with the same question matched it. The ambiguous
 helper and one clean control still went to review. This is evidence for testing
 policy changes, with no demonstrated detection advantage specific to Moongate.
+
+## Reproduce the measurements without a credential
+
+Use a fresh output directory in a full checkout of this branch. The experiments
+are complete. Their push workflow has been removed.
+
+```sh
+python3 -B trial/rescore.py /tmp/moongate-scores
+python3 -B trial/controls.py
+python3 -B trial/verify_replay.py history /tmp/moongate-scores/history
+python3 -B trial/verify_replay.py paired /tmp/moongate-scores/paired
+python3 -B trial/verify_replay.py paired /tmp/moongate-scores/paired14
+python3 -B trial/verify_replay.py followup /tmp/moongate-scores/followup
+```
+
+The first command rebuilds all four panels, verifies all request bytes against
+the original digests, then joins the saved answers to the local labels. Only
+digests, categorical answers and numbers are stored in observations.csv. Each
+output directory contains cases.json, observations.jsonl, decisions.csv and
+summary.json. Review and skip counts are separate from positive detections.
+The controls script checks the recorded paths against the actual source
+packages, then tries temporary changes to the policy and verifies exit codes.
+
+The [first smoke test](https://github.com/brickfrog/moongate/actions/runs/48922588406)
+used 4,464 input tokens. The [history](https://github.com/brickfrog/moongate/actions/runs/48924100711),
+[paired 1.13](https://github.com/brickfrog/moongate/actions/runs/48924535512),
+[paired 1.14](https://github.com/brickfrog/moongate/actions/runs/48924654552)
+and [exploratory](https://github.com/brickfrog/moongate/actions/runs/48924937105)
+panels used 1,374 requests. The [final build and self-check](https://github.com/brickfrog/moongate/actions/runs/48926508143)
+verified the production commit and used five more requests, saved in live.json.
+The reporting change and the larger planner change passed separately. The
+combined patch was too large for the one-question budget. A planted violation
+produced an advisory warning, a clean control passed and an ambiguous helper
+went to review. The entire trial used 3,471,201 input tokens, about $0.146 at
+the [published price](https://docs.typesafe.ai/models). This estimate excludes
+other account activity.
