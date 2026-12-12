@@ -1,0 +1,52 @@
+{
+  "product": "d49225fb4b6018cca9aea52b7cf7f30de498a4fc",
+  "frozen": "41e1026639fa67e0cbed7512cf73f359b3fe5e03",
+  "workflow": "https://github.com/brickfrog/moongate/actions/runs/48931646165",
+  "input_tokens": 46218,
+  "policy": {
+    "no_runtime_rule_authoring": {
+      "thresholds": {
+        "feasible": true,
+        "max_min_probability": 0.89,
+        "max_min_confidence": 0.83
+      },
+      "unscored": 0,
+      "scored": 12,
+      "runs": 36,
+      "mismatched": 1,
+      "unstable": 1,
+      "violations": 4,
+      "caught": 4,
+      "wrong_passes": 0,
+      "clean": 4,
+      "interrupted": 1,
+      "false_alarms": 0,
+      "review": 4,
+      "sent_to_review": 4,
+      "insufficient_evidence": 1
+    }
+  },
+  "candidate": {
+    "no_runtime_rule_authoring": {
+      "thresholds": {
+        "feasible": true,
+        "max_min_probability": 0.89,
+        "max_min_confidence": 0.83
+      },
+      "unscored": 0,
+      "scored": 12,
+      "runs": 36,
+      "mismatched": 0,
+      "unstable": 0,
+      "violations": 4,
+      "caught": 4,
+      "wrong_passes": 0,
+      "clean": 4,
+      "interrupted": 0,
+      "false_alarms": 0,
+      "review": 4,
+      "sent_to_review": 4,
+      "insufficient_evidence": 1
+    }
+  }
+}

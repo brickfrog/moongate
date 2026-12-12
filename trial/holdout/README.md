@@ -9,3 +9,18 @@ Use the unchanged no_runtime_rule_authoring question with jev-1.13.0. Compare pr
 A catch requires violation on all runs. Any interruption counts on a clean change. A review example must stay in review on every run. Compare clean interruptions, wrong passes, unstable decisions and lost referrals. Only consider the looser cutoffs an improvement if they reduce interruptions without losing catches or referrals or adding a wrong pass or instability. These are related synthetic cases for one rule, with no claim about other repositories. Leave the deployed thresholds unchanged.
 
 The offline preview is pinned by SHA-256 a9ad4fc865828e3ebd85c7a673dbe7c327d7286c9813277cf7760ec73ddbd3cc. It covers 38,790 bytes of serialized requests per round. Keep only validated model outputs, token counts and digests.
+
+## Outcome
+
+[The completed run](https://github.com/brickfrog/moongate/actions/runs/48931646165) used 36 calls and 46,218 input tokens. There were 12 distinct changes. Both policies caught all four violations on every run and routed all four ambiguous cases to review. The only difference was a clean change that asked a model to summarize review results for a log. One of three answers fell below the original probability threshold. The looser policy accepted all three. That meets the comparison criterion on this small panel. The repository thresholds remain unchanged.
+
+The inputs were frozen at 41e1026639fa67e0cbed7512cf73f359b3fe5e03. The product was d49225fb4b6018cca9aea52b7cf7f30de498a4fc. See [the numeric results](results.json) and [saved observations](answers.json).
+
+To reproduce with no key, run these commands from a full checkout of the product commit. Set HOLDOUT to the absolute path of this directory on the experiment branch.
+
+```sh
+directory=$(mktemp -d)
+python3 -B "$HOLDOUT/measure.py" prepare "$directory/repo"
+cp "$HOLDOUT/answers.json" "$directory/repo/.moongate.answers.json"
+python3 -B "$HOLDOUT/measure.py" score "$directory/repo"
+```
