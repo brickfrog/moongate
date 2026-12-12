@@ -139,6 +139,71 @@ fn Totals::describe(self : Totals) -> String {
 }
 
 ///|
+/// Selection alone cannot reveal a switch to blocking or a different cutoff.
+/// Include routing values, but keep prompts, messages and source text private.
+fn policy_diff(before : @core.Config, after : @core.Config) -> Array[String] {
+  let changes = []
+  if before.model != after.model {
+    changes.push(
+      "model \{@core.sanitize_line(before.model)} -> \{@core.sanitize_line(after.model)}",
+    )
+  }
+  let previous : Map[String, @core.Rule] = Map([])
+  for rule in before.rules {
+    previous[rule.id] = rule
+  }
+  let mut added = false
+  let mut reordered = false
+  for i, rule in after.rules {
+    let id = rule.id
+    guard previous.get(id) is Some(old) else {
+      added = true
+      changes.push("\{id} added (\{rule.severity.label()})")
+      continue
+    }
+    previous.remove(id)
+    if i < before.rules.length() && before.rules[i].id != id {
+      reordered = true
+    }
+    if rule.severity != old.severity {
+      changes.push(
+        "\{id} severity \{old.severity.label()} -> \{rule.severity.label()}",
+      )
+    }
+    if rule.thresholds.min_probability != old.thresholds.min_probability {
+      changes.push(
+        "\{id} min_probability \{old.thresholds.min_probability} -> \{rule.thresholds.min_probability}",
+      )
+    }
+    if rule.thresholds.min_confidence != old.thresholds.min_confidence {
+      changes.push(
+        "\{id} min_confidence \{old.thresholds.min_confidence} -> \{rule.thresholds.min_confidence}",
+      )
+    }
+    for
+      entry in [
+        ("question", old.question != rule.question),
+        ("globs", old.globs != rule.globs),
+        ("exclude", old.exclude != rule.exclude),
+        ("context", old.context != rule.context),
+        ("message", old.message != rule.message),
+        ("source", old.source != rule.source),
+      ] {
+      if entry.1 {
+        changes.push("\{id} \{entry.0} changed")
+      }
+    }
+  }
+  for id, old in previous {
+    changes.push("\{id} removed (\{old.severity.label()})")
+  }
+  if reordered && !added && previous.is_empty() {
+    changes.push("rule order changed")
+  }
+  changes
+}
+
+///|
 pub async fn replay(options : ReplayOptions) -> ReplayReport {
   run_replay(options) catch {
     err => {
@@ -190,10 +255,12 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
   let mut asserted = 0
   let mut mismatches = 0
   let mut changed = 0
-  if prior is Some(previous) {
-    out.write_string(
-      "Comparing \{@core.sanitize_line(previous.model)} with \{@core.sanitize_line(policy.model)}\n",
-    )
+  let policy_changes = match prior {
+    Some(previous) => policy_diff(previous, policy)
+    None => []
+  }
+  for change in policy_changes {
+    out.write_string("policy \{change}\n")
   }
   for entry in cases {
     let (base, head, mb, records) = try {
@@ -287,6 +354,7 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
     json["previous_model"] = previous.model.to_json()
     json["previous"] = old.json()
     json["policy_changed"] = (previous != policy).to_json()
+    json["policy_changes"] = policy_changes.to_json()
     json["changed_cases"] = changed.to_json()
     out.write_string("Previous: \{old.describe()}\n")
     out.write_string("Changed requests in \{changed} cases.\n")
