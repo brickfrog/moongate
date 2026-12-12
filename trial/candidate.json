@@ -1,0 +1,35 @@
+{
+  "$schema": "./skills/moongate-setup/references/moongate.schema.json",
+  "version": 1,
+  "model": "jev-1.13.0",
+  "rules": [
+    {
+      "id": "no_runtime_rule_authoring",
+      "source": "DESIGN.md: separate setup assistant from runner",
+      "severity": "advisory",
+      "globs": [
+        "src/**/*.mbt",
+        "dist/index.js"
+      ],
+      "exclude": [
+        "src/cmd/itest/**",
+        "src/**/*_test.mbt"
+      ],
+      "context": [],
+      "thresholds": {
+        "min_probability": 0.9,
+        "min_confidence": 0.8
+      },
+      "question": {
+        "type": "choice",
+        "instructions": "Does the patch introduce a CI execution path that uses a generative model to write, derive or rewrite the rules used to judge changes?",
+        "criteria": {
+          "violation": "A new runtime call asks a generative model to produce or revise rules, questions or criteria. Include optional and fallback paths.",
+          "compliant": "The patch introduces no such runtime authoring. Reading or validating an existing policy, evaluating fixed questions, reporting results, comments and unrelated edits qualify.",
+          "insufficient_evidence": "A newly introduced step might author rules, but the supplied code does not show what it does or when it runs."
+        }
+      },
+      "message": "Possible runtime rule authoring. Keep rule authoring in the separate setup skill."
+    }
+  ]
+}

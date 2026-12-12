@@ -180,6 +180,9 @@ if __name__ == "__main__":
         elif args.stage == "paired":
             from paired import paired
             paired(panel, Path(directory))
+        elif args.stage == "followup":
+            from followup import followup
+            followup(panel, Path(directory))
         else:
             raise ValueError(args.stage)
         panel.save(args.output)

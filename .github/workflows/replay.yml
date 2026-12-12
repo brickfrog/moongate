@@ -21,21 +21,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare reviewed paired cases without credentials
+      - name: Prepare reviewed followup cases without credentials
         run: |
-          python3 -B trial/prepare.py paired "$RUNNER_TEMP/trial" --model jev-1.14.0
-          python3 -B trial/send.py "$RUNNER_TEMP/trial" 1bc8b7c80d021db6f638589502cbbca7d678419ce1a2a63b0a8e3504392a4dde 3 430 --dry
+          python3 -B trial/prepare.py followup "$RUNNER_TEMP/trial" --model jev-1.13.0
+          python3 -B trial/send.py "$RUNNER_TEMP/trial" 3a3a0d49cf3d638b81e363f13e10b86c92d07b3d856ff24c1841320bc5646f6d 3 300 --dry
 
       - name: Replay with fixed inputs, endpoint and attempt limit
         env:
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-        run: python3 -B trial/send.py "$RUNNER_TEMP/trial" 1bc8b7c80d021db6f638589502cbbca7d678419ce1a2a63b0a8e3504392a4dde 3 430
+        run: python3 -B trial/send.py "$RUNNER_TEMP/trial" 3a3a0d49cf3d638b81e363f13e10b86c92d07b3d856ff24c1841320bc5646f6d 3 300
 
       - name: Save measurements without source or request bodies
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: paired-jev-1.14.0
+          name: followup-jev-1.13.0
           path: ${{ runner.temp }}/trial/observations.jsonl
           retention-days: 14
           if-no-files-found: warn

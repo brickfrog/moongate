@@ -58,3 +58,27 @@ sends an unchanged companion just once. Each panel has 140 distinct requests,
 three rounds, and a hard cap of 430 attempts. Replay the same fixed cases on
 jev-1.14.0 as a sensitivity check. Compare raw top labels alongside decisions.
 A confident pass on a broken example stays a miss, including in the advisory UI.
+
+## Follow-up, exploratory
+
+This stage uses the earlier results. It cannot replace the paired comparison. The
+candidate scopes the rule to production sources, then asks about newly introduced
+authoring and clarifies how to treat unrelated edits. Compare its 21 replays to the
+old question at the same scope. Test both questions on four positive changes, four
+near misses and one ambiguous new helper, at that same scope, with both evidence
+formats. These are illustrative patches. They are never executed. A review is the
+desired decision on the hidden helper, though a correct raw abstention is stronger.
+
+Assess the candidate as an advisory self-check only if it reduces historical clean
+interruptions without losing direct catches or confidently clearing the ambiguous
+change. As a separate sensitivity check, send identical unchanged context once in
+a structured field on all 40 paired examples. Use the same Jev 1.13 version.
+Changing a request can change verdicts, even if its information content is the same.
+
+The follow-up queue has 98 distinct requests. Three rounds are capped at 300
+attempts, after 1,081 actual attempts across the preceding runs and smoke test.
+Reproduce using `python3 -B trial/prepare.py followup /tmp/followup`. Score any
+panel offline with `python3 -B trial/score.py /tmp/panel` after placing the run's
+observations.jsonl alongside its cases.json. Unlike the service charges, the
+per-arm token totals count one request per applicable case to simulate production
+when two cases happen to share the same body.

@@ -68,11 +68,12 @@ def score(path, detail=False):
                            direct=counts["v", "v"], missed=counts["v", "c"],
                            positive_review=counts["v", "r"], clean=counts["c", "c"],
                            false_alarm=counts["c", "v"], clean_review=counts["c", "r"],
-                           wrong=wrong, raw=sum(r["label"] == r["expected"] for r in once),
+                           ambiguous_review=counts["i", "r"], ambiguous_pass=counts["i", "c"],
+                           ambiguous_alarm=counts["i", "v"], wrong=wrong, raw=sum(r["label"] == r["expected"] for r in once),
                            raw_abstain=sum(r["label"] == "insufficient_evidence" for r in once),
                            tokens=sum(r["tokens"] for r in once),
                            flips=flips("decision"), label_flips=flips("label"))
-            if group == "paired":
+            if group in ("paired", "compact"):
                 pairs = defaultdict(list)
                 for r in once:
                     pairs[r["case"].rsplit("-", 1)[0]].append(r)
