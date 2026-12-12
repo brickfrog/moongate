@@ -1,0 +1,102 @@
+name: Moongate policy trial
+
+on:
+  push:
+    branches: [experiment/jev-self-check]
+    paths: [.github/workflows/replay.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: Review policy tests
+    if: github.repository == 'brickfrog/moongate' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: fb56a5fe21a36e73363504b1d7900f90b83ca6f9
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./
+        with:
+          mode: replay
+          against: f5366d9a422ae1fca1fbb45cfa9d2fd247383006
+
+  build:
+    name: Build and test
+    if: github.repository == 'brickfrog/moongate' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: fb56a5fe21a36e73363504b1d7900f90b83ca6f9
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the MoonBit toolchain
+        run: |
+          set -euo pipefail
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 0.10.13+cbb11c36f
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the module registry
+        run: moon update
+
+      - name: Check
+        run: |
+          moon check --target native
+          moon check --target js
+
+      - name: Unit tests
+        run: |
+          moon test --target native
+          moon test --target js
+
+      - name: Build
+        run: |
+          moon build --target native --release
+          moon build --target js --release
+
+      - name: Integration tests against the native binary
+        run: |
+          ./_build/native/release/build/cmd/itest/itest.exe \
+            --bin "$PWD/_build/native/release/build/cmd/moongate/moongate.exe" \
+            --action "$PWD/dist/index.js"
+
+      - name: Integration tests against the shipped bundle
+        run: |
+          ./_build/native/release/build/cmd/itest/itest.exe \
+            --bin node --bin-arg "$PWD/dist/moongate.js" \
+            --action "$PWD/dist/index.js"
+
+      - name: Committed bundle is current
+        run: |
+          set -euo pipefail
+          # dist/ is what callers execute, so a stale bundle is a shipped bug.
+          cp _build/js/release/build/cmd/moongate-js/moongate-js.js dist/moongate.js
+          git diff --exit-code -- dist/
+
+      - name: Validate the repository configuration
+        run: |
+          ./_build/native/release/build/cmd/moongate/moongate.exe \
+            validate --config .moongate.json --format json
+
+      - name: Compare both builds on recorded pull requests
+        run: |
+          set -euo pipefail
+          node dist/moongate.js replay | tee "$RUNNER_TEMP/js-replay.txt"
+          ./_build/native/release/build/cmd/moongate/moongate.exe \
+            replay > "$RUNNER_TEMP/native-replay.txt"
+          diff -u "$RUNNER_TEMP/js-replay.txt" "$RUNNER_TEMP/native-replay.txt"
+
+      - name: Verify the recorded counterexamples and offline reuse
+        run: python3 scripts/check_examples.py
+
+      - name: Validate the setup skill and the example files against their schemas
+        run: |
+          python3 -m pip install --quiet pyyaml jsonschema
+          python3 scripts/check_skills.py
