@@ -166,13 +166,18 @@ function annotationsOf(report) {
 
 function summaryOf(report) {
   const counts = {};
+  const models = new Set();
   for (const result of report.results) {
+    if (result.model) models.add(result.model);
     counts[result.status] = (counts[result.status] || 0) + 1;
   }
   const parts = Object.keys(counts).sort().map((k) => counts[k] + " " + k);
   let text = "**" + report.conclusion + "** (exit " + report.exit_code + ")\n\n"
     + (parts.length > 0 ? parts.join(", ") : "no rules evaluated") + "\n\n"
-    + "Model: `" + report.requested_model + "`\n";
+    + "Requested model: `" + report.requested_model + "`\n";
+  if (models.size > 0) {
+    text += "\nAnswered by: " + Array.from(models, (m) => "`" + m + "`").join(", ") + "\n";
+  }
   if (report.errors.length > 0) {
     text += "\nErrors:\n" + report.errors.map((e) => "- " + e).join("\n") + "\n";
   }

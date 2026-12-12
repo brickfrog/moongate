@@ -194,7 +194,15 @@ pub async fn evaluate(
     ids.push(rule.id)
   }
   let text = post_json(origin, key, body)
-  @core.decode_response(text, ids)
+  let response = @core.decode_response(text, ids)
+  // Only documented moving aliases opt in to a different response model.
+  // Never silently reuse a pinned policy's thresholds on another version.
+  if model != "jev-latest" && model != "jev-preview" && response.model != model {
+    raise @core.GateError(
+      "The evaluation model differs from the pinned model '\{@core.sanitize_line(model)}'.",
+    )
+  }
+  response
 }
 
 ///|

@@ -79,6 +79,56 @@ async fn test_glob_and_selection(fixture : Fixture) -> Unit raise {
 }
 
 ///|
+async fn test_rename_exclusion(fixture : Fixture) -> Unit raise {
+  let repo = new_repo()
+  repo.write(".moongate.json", config([
+    rule([("exclude", strings(["src/private/**"]))]),
+  ]))
+  let body = StringBuilder()
+  for i in 0..<40 {
+    body.write_string("shared_\{i} = \{i}\n")
+  }
+  let visible = "src/a.py"
+  let hidden = "src/private/a.py"
+  repo.write(visible, body.to_string() + "visible_only = 1\n")
+  let base = repo.commit("selected")
+  repo.remove(visible)
+  repo.write(hidden, body.to_string() + "hidden_only = 2\n")
+  let outside = repo.commit("move into excluded directory and edit")
+  repo.remove(hidden)
+  repo.write(visible, body.to_string() + "visible_only = 3\n")
+  let back = repo.commit("move back and edit")
+  for (from, to, expected) in [(base, outside, "D"), (outside, back, "A")] {
+    let raw = repo.git(["diff", "--name-status", "-M50%", from, to, "--"])
+    check("fixture is a Git rename", raw.has_prefix("R"), raw)
+    fixture.queue_json(response([("no_secret_logging", decisive("compliant"))]))
+    let proc = run_cli(
+      repo,
+      ["check", "--base", from, "--head", to, "--format", "json"],
+      base_url=Some(fixture.origin),
+    )
+    expect_exit("one-sided rename succeeds", proc, 0)
+    let state = field(fixture.last().body, "state")
+    let changes = array_of(field(state, "changes"))
+    check(
+      "selected side becomes \{expected}",
+      changes.length() == 1 &&
+      text_of(field(changes[0], "status")) == expected &&
+      state.stringify().contains("visible_only"),
+      clip(state.stringify()),
+    )
+    check(
+      "excluded name and edit absent from request and result",
+      !state.stringify().contains(hidden) &&
+      !state.stringify().contains("hidden_only") &&
+      !proc.stdout.contains(hidden) &&
+      proc.stdout.contains(visible),
+      clip(proc.stdout),
+    )
+  }
+}
+
+///|
 async fn test_merge_base(fixture : Fixture) -> Unit raise {
   let repo = new_repo()
   repo.write("src/a.py", "one\n")

@@ -300,8 +300,9 @@ async fn test_action_publishes_a_check_run(fixture : Fixture) -> Unit raise {
         clip(annotations[0].stringify()),
       )
       check(
-        "summary reports the conclusion",
-        text_of(field(output, "summary")).contains("advisory"),
+        "summary reports the conclusion and responding model",
+        text_of(field(output, "summary")).contains("advisory") &&
+        text_of(field(output, "summary")).contains("Answered by: `jev-1.13.0`"),
         clip(output.stringify()),
       )
     }

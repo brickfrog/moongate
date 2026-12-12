@@ -251,6 +251,10 @@ async fn test_transport_failures(fixture : Fixture) -> Unit raise {
       response([("no_secret_logging", decisive("compliant"))], model="").stringify(),
     ),
     (
+      "different version from pin",
+      response([("no_secret_logging", decisive("violation"))], model="jev-1.14.0").stringify(),
+    ),
+    (
       "duplicate json key",
       "{\"model\":\"jev-1.13.0\",\"model\":\"other\",\"answers\":{},\"usage\":{}}",
     ),
@@ -327,6 +331,26 @@ async fn test_transport_failures(fixture : Fixture) -> Unit raise {
       base_url=Some("http://example.com"),
     ),
     2,
+  )
+  repo.write(
+    ".moongate.json",
+    config([rule([])]).replace_all(old="jev-1.13.0", new="jev-latest"),
+  )
+  fixture.queue_json(
+    response([("no_secret_logging", decisive("compliant"))], model="jev-1.14.0"),
+  )
+  let resolved = run_cli(
+    repo,
+    ["check", "--base", base, "--format", "json"],
+    base_url=Some(fixture.origin),
+  )
+  expect_exit("explicit alias can resolve to a version", resolved, 0)
+  check(
+    "resolved version recorded alongside the requested alias",
+    text_of(field(report(resolved), "requested_model")) == "jev-latest" &&
+    text_of(field(array_of(field(report(resolved), "results"))[0], "model")) ==
+    "jev-1.14.0",
+    clip(resolved.stdout),
   )
 }
 

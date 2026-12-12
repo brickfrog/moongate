@@ -305,22 +305,36 @@ fn select_records(
 ) -> Array[ChangeRecord] {
   let out : Array[ChangeRecord] = []
   for record in records {
-    let mut hit = false
-    match record.old_path {
-      Some(path) =>
-        if @core.selected(rule.globs, rule.exclude, path) {
-          hit = true
-        }
-      None => ()
+    let before = match record.old_path {
+      Some(path) => @core.selected(rule.globs, rule.exclude, path)
+      None => false
     }
-    match record.new_path {
-      Some(path) =>
-        if @core.selected(rule.globs, rule.exclude, path) {
-          hit = true
-        }
-      None => ()
+    let after = match record.new_path {
+      Some(path) => @core.selected(rule.globs, rule.exclude, path)
+      None => false
     }
-    if hit {
+    // Git pairs a move before the rule sees the paths. A move across a
+    // selection boundary is a deletion or addition from this rule's point of
+    // view. Neither the path nor a patch from the other side may be sent.
+    if (record.status == "R" || record.status == "C") && before != after {
+      if after {
+        out.push({
+          ..record,
+          status: "A",
+          old_oid: null_oid,
+          old_mode: "000000",
+          old_path: None,
+        })
+      } else if record.status == "R" {
+        out.push({
+          ..record,
+          status: "D",
+          new_oid: null_oid,
+          new_mode: "000000",
+          new_path: None,
+        })
+      }
+    } else if before || after {
       out.push(record)
     }
   }

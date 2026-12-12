@@ -152,7 +152,7 @@ The check run's conclusion follows the exit code: 0 is success, 1 is failure, 2 
 
 Only what a rule selects: patches for matching changed files, plus any exact `context` files that rule names. No repository archive, no PR title or description, no branch names, no telemetry.
 
-- Patches come from the committed blob ids, not the working tree, so a rename or a file-to-directory change can't pull in excluded paths.
+- Patches come from committed blob IDs. A rename inside the rule's scope keeps both paths. A move into scope sends only the addition. A move out sends only the deletion. Exact context files are a separate opt-in.
 - Git hooks, external diff drivers, and textconv are off. A `.gitattributes` entry can't hide a selected file's contents.
 - The key is read from `TYPESAFE_API_KEY` only, never appears in argv or a file, and is removed from every `git` child environment.
 - Fork and Dependabot PRs are skipped by the workflow condition above. GitHub marks those jobs skipped; Moongate never reports them as passing.
@@ -171,7 +171,7 @@ Repository content is untrusted input to a model. The instruction prefix saying 
 
 Each rule's evidence is one unit, capped at 65536 serialized bytes. Measured against `jev-1.13.0`: 149053 bytes (32827 input tokens) was accepted, 152935 bytes came back `max_tokens_exceeded`; the cap assumes a pessimistic 2 bytes per token. A rule whose diff exceeds it is reported unevaluated rather than truncated. Narrow its globs.
 
-The model is pinned. Changing it invalidates your thresholds.
+The default model is pinned. A response from another version fails the check. Setting `jev-latest` or `jev-preview` explicitly allows the version to change. Recheck your thresholds whenever the answering version changes.
 
 ## Local use
 
