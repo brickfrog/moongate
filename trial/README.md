@@ -144,3 +144,18 @@ produced an advisory warning, a clean control passed and an ambiguous helper
 went to review. The entire trial used 3,471,201 input tokens, about $0.146 at
 the [published price](https://docs.typesafe.ai/models). This estimate excludes
 other account activity.
+
+The [last offline verification](https://github.com/brickfrog/moongate/actions/runs/48927244216)
+rebuilt the feature at `669bcac`, including policy change reporting. It reproduced
+all four queues, 453 bundled decisions and 28 skips with no TypeSafe credential.
+A single historical input can appear under two policies when its bytes match.
+All verification workflows were temporary. The normal CI and advisory PR workflows
+are the ones on the feature branch.
+
+To compare against the shipped runner, first build the native release using the
+compiler pin in the main README, then run `python3 -B trial/parity.py`. It checks
+the historical payloads byte for byte, compares both planner targets, and counts
+Git subprocesses with a local fetch stub. On PR 14, twenty identical scopes with
+different questions gave one API batch both times. Under the shipped path policy,
+Git calls fell from 305 to 20. Under the candidate path policy, they fell from
+205 to 15.
