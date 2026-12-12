@@ -18,28 +18,24 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: f5366d9a422ae1fca1fbb45cfa9d2fd247383006
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Replay the published gate on the annotation change
+      - name: Prepare reviewed history cases without credentials
+        run: |
+          python3 -B trial/prepare.py history "$RUNNER_TEMP/trial" --model jev-1.13.0
+          python3 -B trial/send.py "$RUNNER_TEMP/trial" 13224328eb43c47d292d5d3e605c3304a629074bae8fc8851df76cdfc4bb2a95 3 250 --dry
+
+      - name: Replay with fixed inputs, endpoint and attempt limit
         env:
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-        run: |
-          node --input-type=commonjs - check --base f72e7632604699a6ef0a619806e5e9e89f89e6eb --head ef50d4f691ffb24a85327b75ba8805703c96fab3 --config-ref f72e7632604699a6ef0a619806e5e9e89f89e6eb --format json <<'JS'
-          const send = globalThis.fetch;
-          let attempts = 0;
-          globalThis.fetch = async (url, options) => {
-            if (++attempts > 1 || url !== 'https://api.typesafe.ai/v1/systemone') {
-              throw new Error('Expected one request to the TypeSafe API');
-            }
-            const response = await send(url, options);
-            console.log('HTTP', response.status);
-            if (response.ok) {
-              const {usage} = await response.clone().json();
-              console.log('Input tokens', Number(usage.input_tokens));
-            }
-            return response;
-          };
-          require('./dist/moongate.js');
-          JS
+        run: python3 -B trial/send.py "$RUNNER_TEMP/trial" 13224328eb43c47d292d5d3e605c3304a629074bae8fc8851df76cdfc4bb2a95 3 250
+
+      - name: Save measurements without source or request bodies
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: history-jev-1.13.0
+          path: ${{ runner.temp }}/trial/observations.jsonl
+          retention-days: 14
+          if-no-files-found: warn
