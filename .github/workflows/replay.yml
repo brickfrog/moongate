@@ -11,7 +11,79 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    if: github.repository == 'brickfrog/moongate' && github.run_attempt == 1
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 92d8aabd119c1949886f1ce50e7497f6727f861d
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the MoonBit toolchain
+        run: |
+          set -euo pipefail
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 0.10.13+cbb11c36f
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the module registry
+        run: moon update
+
+      - name: Check
+        run: |
+          moon check --target native
+          moon check --target js
+
+      - name: Unit tests
+        run: moon test --target native
+
+      - name: Build
+        run: |
+          moon build --target native --release
+          moon build --target js --release
+
+      - name: Integration tests against the native binary
+        run: |
+          ./_build/native/release/build/cmd/itest/itest.exe \
+            --bin "$PWD/_build/native/release/build/cmd/moongate/moongate.exe" \
+            --action "$PWD/dist/index.js"
+
+      - name: Integration tests against the shipped bundle
+        run: |
+          ./_build/native/release/build/cmd/itest/itest.exe \
+            --bin node --bin-arg "$PWD/dist/moongate.js" \
+            --action "$PWD/dist/index.js"
+
+      - name: Committed bundle is current
+        run: |
+          set -euo pipefail
+          # dist/ is what callers execute, so a stale bundle is a shipped bug.
+          cp _build/js/release/build/cmd/moongate-js/moongate-js.js dist/moongate.js
+          git diff --exit-code -- dist/
+
+      - name: Validate the repository configuration
+        run: |
+          ./_build/native/release/build/cmd/moongate/moongate.exe \
+            validate --config .moongate.json --format json
+
+      - name: Check the gate against saved pull requests without an API key
+        run: |
+          set -euo pipefail
+          node dist/moongate.js replay | tee "$RUNNER_TEMP/js-replay.txt"
+          ./_build/native/release/build/cmd/moongate/moongate.exe \
+            replay > "$RUNNER_TEMP/native-replay.txt"
+          diff -u "$RUNNER_TEMP/js-replay.txt" "$RUNNER_TEMP/native-replay.txt"
+
+      - name: Skill frontmatter parses as YAML
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/check_skills.py
+
   replay:
+    needs: build
     if: github.repository == 'brickfrog/moongate' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -21,21 +93,71 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare reviewed followup cases without credentials
+      - name: Verify the candidate and the five expected requests without credentials
         run: |
-          python3 -B trial/prepare.py followup "$RUNNER_TEMP/trial" --model jev-1.13.0
-          python3 -B trial/send.py "$RUNNER_TEMP/trial" 3a3a0d49cf3d638b81e363f13e10b86c92d07b3d856ff24c1841320bc5646f6d 3 300 --dry
+          python3 -B trial/self_gate.py "$RUNNER_TEMP/proof" d392581a889e80d9ad5312e2320a10910f873e31a1a2bdb4ce4bf21077d8c446
+          node dist/moongate.js replay --against f5366d9a422ae1fca1fbb45cfa9d2fd247383006
+          code=0
+          node dist/moongate.js replay --config-ref f5366d9a422ae1fca1fbb45cfa9d2fd247383006 || code=$?
+          test "$code" = 1
 
-      - name: Replay with fixed inputs, endpoint and attempt limit
+      - name: Evaluate the planner change with the candidate policy
         env:
+          NODE_OPTIONS: --require=${{ github.workspace }}/trial/observe.cjs
+          MEASUREMENT: planner
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-        run: python3 -B trial/send.py "$RUNNER_TEMP/trial" 3a3a0d49cf3d638b81e363f13e10b86c92d07b3d856ff24c1841320bc5646f6d 3 300
+        run: node dist/moongate.js check --base f5366d9a422ae1fca1fbb45cfa9d2fd247383006 --head 77ad8a0fd29adbea43009ecf4a4aebfacf923902 --config-ref 77ad8a0fd29adbea43009ecf4a4aebfacf923902 --format github
 
-      - name: Save measurements without source or request bodies
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Check the subsequent repository changes through the Action
+        uses: ./
+        env:
+          NODE_OPTIONS: --require=${{ github.workspace }}/trial/observe.cjs
+          MEASUREMENT: feedback
         with:
-          name: followup-jev-1.13.0
-          path: ${{ runner.temp }}/trial/observations.jsonl
-          retention-days: 14
-          if-no-files-found: warn
+          base: 77ad8a0fd29adbea43009ecf4a4aebfacf923902
+          head: 92d8aabd119c1949886f1ce50e7497f6727f861d
+          api-key: ${{ secrets.TYPESAFE_API_KEY }}
+
+      - name: Check an introduced runtime authoring path
+        uses: ./
+        env:
+          NODE_OPTIONS: --require=${{ github.workspace }}/trial/observe.cjs
+          MEASUREMENT: introduced
+        with:
+          base: HEAD^
+          head: HEAD
+          repository: ${{ runner.temp }}/proof/introduced
+          api-key: ${{ secrets.TYPESAFE_API_KEY }}
+
+      - name: Check the matched clean control
+        uses: ./
+        env:
+          NODE_OPTIONS: --require=${{ github.workspace }}/trial/observe.cjs
+          MEASUREMENT: clean
+        with:
+          base: HEAD^
+          head: HEAD
+          repository: ${{ runner.temp }}/proof/clean
+          api-key: ${{ secrets.TYPESAFE_API_KEY }}
+
+      - name: Check the ambiguous helper
+        uses: ./
+        env:
+          NODE_OPTIONS: --require=${{ github.workspace }}/trial/observe.cjs
+          MEASUREMENT: ambiguous
+        with:
+          base: HEAD^
+          head: HEAD
+          repository: ${{ runner.temp }}/proof/ambiguous
+          api-key: ${{ secrets.TYPESAFE_API_KEY }}
+
+      - name: Verify metering
+        run: |
+          python3 - "$RUNNER_TEMP/proof" <<'PY'
+          import json, pathlib, sys
+          base = pathlib.Path(sys.argv[1])
+          manifest = json.loads((base/'approved.json').read_text())
+          rows = [json.loads((base/(name+'.json')).read_text()) for name in manifest]
+          assert len(rows) == 5 and all(manifest[r['name']] == r['hash'] for r in rows)
+          print('COMPLETE', len(rows), 'requests', sum(r['tokens'] for r in rows), 'tokens')
+          PY

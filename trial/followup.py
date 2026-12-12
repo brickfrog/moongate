@@ -30,7 +30,23 @@ def followup(panel, directory):
     for i, pair in enumerate(refs, 1):
         panel.add("reworded", f"pr-{i:02d}", GOOD, scoped, *pair.split())
 
-    cases = [
+    cases = authoring_inputs()
+    for name, path, before, changes in cases:
+        old_file = source(path)
+        for label, after in changes:
+            work = directory / (name+"-"+label)
+            base, head = fixture(work, {path: old_file}, {path: edit(old_file, before, after)})
+            for group, rule in [("original", original), ("candidate", scoped)]:
+                panel.add(group, name+"-"+label[0], label, rule, base, head, work, [path])
+    assert len(panel.requests) == 98
+
+
+def candidate():
+    return json.loads((Path(__file__).parent / "candidate.json").read_text())
+
+
+def authoring_inputs():
+    return [
         ("loader", "src/runner/check.mbt", "  let config = @core.parse_config(config_text)", [
             (BAD, '''  let guide = read_local_config("AGENTS.md")
   let draft = post_json(base_url(), api_key(), Json::object({
@@ -87,15 +103,3 @@ def followup(panel, directory):
   base,'''),
         ]),
     ]
-    for name, path, before, changes in cases:
-        old_file = source(path)
-        for label, after in changes:
-            work = directory / (name+"-"+label)
-            base, head = fixture(work, {path: old_file}, {path: edit(old_file, before, after)})
-            for group, rule in [("original", original), ("candidate", scoped)]:
-                panel.add(group, name+"-"+label[0], label, rule, base, head, work, [path])
-    assert len(panel.requests) == 98
-
-
-def candidate():
-    return json.loads((Path(__file__).parent / "candidate.json").read_text())
