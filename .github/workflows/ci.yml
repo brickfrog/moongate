@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install the MoonBit toolchain
         run: |
@@ -61,6 +64,14 @@ jobs:
         run: |
           ./_build/native/release/build/cmd/moongate/moongate.exe \
             validate --config .moongate.json --format json
+
+      - name: Check the gate against saved pull requests without an API key
+        run: |
+          set -euo pipefail
+          node dist/moongate.js replay | tee "$RUNNER_TEMP/js-replay.txt"
+          ./_build/native/release/build/cmd/moongate/moongate.exe \
+            replay > "$RUNNER_TEMP/native-replay.txt"
+          diff -u "$RUNNER_TEMP/js-replay.txt" "$RUNNER_TEMP/native-replay.txt"
 
       - name: Skill frontmatter parses as YAML
         run: |

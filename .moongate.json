@@ -7,17 +7,17 @@
       "id": "no_runtime_rule_authoring",
       "source": "DESIGN.md: separate setup assistant from runner",
       "severity": "advisory",
-      "globs": ["src/**/*.mbt"],
-      "exclude": [],
+      "globs": ["src/**/*.mbt", "dist/index.js"],
+      "exclude": ["src/cmd/itest/**", "src/**/*_test.mbt"],
       "context": [],
       "thresholds": { "min_probability": 0.90, "min_confidence": 0.80 },
       "question": {
         "type": "choice",
-        "instructions": "Does this change add generative rule authoring to the CI runner?",
+        "instructions": "Does the patch introduce a CI execution path that uses a generative model to write, derive or rewrite the rules used to judge changes?",
         "criteria": {
-          "violation": "The runner calls a generative model to extract or author repository rules.",
-          "compliant": "The runner reads existing structured rules and evaluates them, without generative rule authoring.",
-          "insufficient_evidence": "The supplied changes do not show enough context to establish the behavior."
+          "violation": "A new runtime call asks a generative model to produce or revise rules, questions or criteria. Include optional and fallback paths.",
+          "compliant": "The patch introduces no such runtime authoring. Reading or validating an existing policy, evaluating fixed questions, reporting results, comments and unrelated edits qualify.",
+          "insufficient_evidence": "A newly introduced step might author rules, but the supplied code does not show what it does or when it runs."
         }
       },
       "message": "Possible runtime rule authoring. Keep rule authoring in the separate setup skill."
