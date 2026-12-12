@@ -275,6 +275,47 @@ async fn test_record(fixture : Fixture) -> Unit {
     field(delta, "improved") == Json::number(0),
     clip(worse.stdout),
   )
+  // Both policies miss the same example. The new cutoff also loses the
+  // second run, which was previously correct.
+  repo.write(
+    "strict.json",
+    policy.replace_all(
+      old="\"min_probability\":0.9",
+      new="\"min_probability\":0.99",
+    ),
+  )
+  let strict = replay + ["--config", "strict.json"]
+  expect_exit(
+    "against requires the candidate path at the comparison commit",
+    run_cli(repo, strict + ["--against", base], key=None),
+    2,
+  )
+  repo.write("baseline.json", policy)
+  let still_failing = run_cli(
+    repo,
+    strict + ["--baseline", "baseline.json"],
+    key=None,
+  )
+  expect_exit("both policies miss the same case", still_failing, 1)
+  let paired = report(still_failing)
+  let runs = field(paired, "run_comparison")
+  let changed = match array_of(field(paired, "cases")) {
+    [row] => array_of(field(row, "run_changes"))
+    _ => []
+  }
+  check(
+    "per-run results expose a lost catch on an already failing case",
+    field(field(paired, "outcome_comparison"), "regressed") == Json::number(0) &&
+    field(runs, "compared") == Json::number(4) &&
+    field(runs, "changed") == Json::number(1) &&
+    field(runs, "regressed") == Json::number(1) &&
+    changed.length() == 1 &&
+    field(changed[0], "rule") == id.to_json() &&
+    field(changed[0], "run") == Json::number(2) &&
+    field(changed[0], "previous") == Json::string("violation") &&
+    field(changed[0], "current") == Json::string("review"),
+    clip(still_failing.stdout),
+  )
   expect_exit(
     "reject competing baseline options",
     run_cli(repo, replay + ["--against", base, "--baseline", "baseline.json"]),
@@ -289,7 +330,9 @@ async fn test_record(fixture : Fixture) -> Unit {
   check(
     "untested outcomes cannot count as gains",
     field(skipped, "improved") == Json::number(0) &&
-    field(skipped, "unscored") == Json::number(2),
+    field(skipped, "unscored") == Json::number(2) &&
+    field(field(report(uncovered), "run_comparison"), "compared") ==
+    Json::number(0),
     clip(uncovered.stdout),
   )
   repo.write(

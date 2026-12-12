@@ -327,6 +327,7 @@ priv struct ReplaySummary {
   scores : Map[String, RuleScore]
   previous_scores : Map[String, RuleScore]
   comparison : OutcomeComparison
+  run_comparison : RunComparison
   mut asserted : Int
   mut mismatches : Int
   mut changed : Int
@@ -345,6 +346,7 @@ fn ReplaySummary::new(inputs : ReplayInputs, markdown : Bool) -> ReplaySummary {
       None => Map([])
     },
     comparison: { compared: 0, improved: 0, regressed: 0, unscored: 0, },
+    run_comparison: { compared: 0, changed: 0, improved: 0, regressed: 0, },
     asserted: 0,
     mismatches: 0,
     changed: 0,
@@ -448,9 +450,12 @@ async fn ReplaySummary::run_case(
       self.previous_scores,
     )
     row["previous_outcomes"] = then.to_json()
+    let run_changes = []
     for id, result in results {
       self.comparison.add(then[id], result)
+      self.run_comparison.add(id, then[id], result, run_changes)
       if self.highlights is Some(highlights) &&
+        then[id].sha256 != result.sha256 &&
         then[id].status != "matched" &&
         result.status == "matched" {
         highlights.push(
@@ -458,6 +463,7 @@ async fn ReplaySummary::run_case(
         )
       }
     }
+    row["run_changes"] = run_changes.to_json()
     self.old.add(baseline)
     let changes = scope_diff(baseline.scope, current.scope)
     let different = !same_requests(before, prepared)
@@ -479,6 +485,13 @@ async fn ReplaySummary::run_case(
     for id, result in then {
       if result.summary() != results[id].summary() {
         out.write_string("\n  \{id} previously: \{result.summary()}")
+      }
+    }
+    for change in run_changes {
+      let message = change.describe()
+      out.write_string("\n  \{message}")
+      if self.highlights is Some(highlights) {
+        highlights.push("\{entry.id} / \{message}")
       }
     }
   }
@@ -529,6 +542,7 @@ fn ReplaySummary::report(
     scores,
     previous_scores,
     comparison,
+    run_comparison,
     asserted,
     mismatches,
     changed,
@@ -564,6 +578,7 @@ fn ReplaySummary::report(
     json["against"] = json_ref(against)
     json["baseline_source"] = if against is Some(_) { "commit" } else { "file" }
     json["outcome_comparison"] = ToJson::to_json(comparison)
+    json["run_comparison"] = ToJson::to_json(run_comparison)
     json["previous_model"] = previous.model.to_json()
     json["previous"] = old.json()
     json["previous_scores"] = previous_scores.to_json()
@@ -579,6 +594,9 @@ fn ReplaySummary::report(
       out.write_string(
         "Outcome tests: \{comparison.compared} compared, \{comparison.improved} improved, \{comparison.regressed} regressed, \{comparison.unscored} without scores on both sides.\n",
       )
+      if run_comparison.compared > 0 {
+        out.write_string(run_comparison.describe() + "\n")
+      }
     }
     if previous != policy && changed == 0 {
       out.write_string("Policy changed without changing any sampled request.\n")

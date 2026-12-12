@@ -61,6 +61,9 @@ fn ReplaySummary::markdown(
     out.write_string(
       "Cases with changed requests: \{changed}. Outcome tests: \{delta.compared} compared, **\{delta.improved} improved**, **\{delta.regressed} regressed**, \{delta.unscored} unpaired.\n\n",
     )
+    if self.run_comparison.compared > 0 {
+      out.write_string(self.run_comparison.describe() + "\n\n")
+    }
   }
   if !scores.is_empty() || !previous_scores.is_empty() {
     out.write_string(

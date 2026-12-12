@@ -48,6 +48,73 @@ fn OutcomeComparison::add(
 }
 
 ///|
+/// A cutoff edit can change individual decisions even when the example still
+/// fails overall. Pair by run number only within one shared recording.
+priv struct RunComparison {
+  mut compared : Int
+  mut changed : Int
+  mut improved : Int
+  mut regressed : Int
+} derive(ToJson)
+
+///|
+priv struct RunChange {
+  rule : String
+  run : Int
+  previous : String
+  current : String
+  expected : String
+  probability : Double
+  confidence : Double
+} derive(ToJson)
+
+///|
+fn RunComparison::add(
+  self : RunComparison,
+  rule : String,
+  before : Assessment,
+  after : Assessment,
+  changes : Array[RunChange],
+) -> Unit {
+  if before.sha256 is None ||
+    before.sha256 != after.sha256 ||
+    before.runs.length() != after.runs.length() {
+    return
+  }
+  for i, answer in after.runs {
+    let previous = before.runs[i].decision
+    let current = answer.decision
+    self.compared += 1
+    guard previous != current else { continue }
+    self.changed += 1
+    if current == after.expected {
+      self.improved += 1
+    } else if previous == after.expected {
+      self.regressed += 1
+    }
+    changes.push({
+      rule,
+      run: i + 1,
+      previous,
+      current,
+      expected: after.expected,
+      probability: answer.probability,
+      confidence: answer.confidence,
+    })
+  }
+}
+
+///|
+fn RunChange::describe(self : RunChange) -> String {
+  "\{self.rule} run \{self.run}: \{self.previous} -> \{self.current} (expected \{self.expected}, p=\{self.probability}, confidence=\{self.confidence})"
+}
+
+///|
+fn RunComparison::describe(self : RunComparison) -> String {
+  "Same recorded answers: \{self.changed}/\{self.compared} decisions changed, \{self.improved} improved, \{self.regressed} regressed."
+}
+
+///|
 fn Assessment::summary(self : Assessment) -> String {
   if self.detail is Some(message) {
     return message

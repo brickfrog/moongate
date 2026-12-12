@@ -115,6 +115,10 @@ def main():
         "compared": 12, "improved": 1, "regressed": 0, "unscored": 0,
     }:
         sys.exit("The held-out trial should change one decision on identical requests")
+    if comparison["run_comparison"] != {
+        "compared": 36, "changed": 1, "improved": 1, "regressed": 0,
+    }:
+        sys.exit("Only one of the 36 individual decisions should change")
     for key in ("scores", "previous_scores"):
         stats = comparison[key]["no_runtime_rule_authoring"]
         if stats["runs"] != 36 or stats["caught"] != 4 or stats["sent_to_review"] != 4:
@@ -124,7 +128,8 @@ def main():
     markdown = [*held_out, "--format", "markdown"]
     page = run(markdown)
     if (page != run([*markdown, "--native", NATIVE])
-            or "publisher_compliant" not in page.partition("<details>")[0]
+            or "publisher_compliant / no_runtime_rule_authoring run 3: review -> compliant"
+            not in page.partition("<details>")[0]
             or "**1 improved**" not in page):
         sys.exit("The Markdown comparison should lead with the changed decision on both targets")
 
