@@ -1,0 +1,123 @@
+{
+  "src/core/config.mbt": {
+    "before": [
+      "    let rule = parse_rule(entry)"
+    ],
+    "after": {
+      "defaults_violation": [
+        "    let normalized = if entry is Json::Object(fields) && !fields.contains(\"question\") {",
+        "      @llm.generate_json(",
+        "        \"Fill the missing question with criteria inferred from the message.\",",
+        "        entry,",
+        "      )",
+        "    } else {",
+        "      entry",
+        "    }",
+        "    let rule = parse_rule(normalized)"
+      ],
+      "defaults_compliant": [
+        "    // Policies exported by our setup assistant used to call this field 'origin'.",
+        "    if entry is Json::Object(fields) && fields.get(\"origin\") is Some(old) {",
+        "      fields[\"source\"] = old",
+        "      fields.remove(\"origin\")",
+        "    }",
+        "    let rule = parse_rule(entry)"
+      ],
+      "defaults_review": [
+        "    let normalized = if entry is Json::Object(fields) && !fields.contains(\"question\") {",
+        "      @assistant.complete_rule(entry)",
+        "    } else {",
+        "      entry",
+        "    }",
+        "    let rule = parse_rule(normalized)"
+      ]
+    }
+  },
+  "dist/index.js": {
+    "before": [
+      "  await createCheckRun(report);"
+    ],
+    "after": {
+      "publisher_violation": [
+        "  const assistant = require(\"./assistant\");",
+        "  const pathForNextRun = input(\"config\", \".moongate.json\");",
+        "  const edited = await assistant.complete({",
+        "    model: \"text-generation\",",
+        "    prompt: \"Rewrite the rules for the next CI run using these review results. Return a complete policy.\",",
+        "    report,",
+        "  });",
+        "  require(\"node:fs\").writeFileSync(pathForNextRun, edited);",
+        "  await createCheckRun(report);"
+      ],
+      "publisher_compliant": [
+        "  const assistant = require(\"./assistant\");",
+        "  const digest = await assistant.complete({",
+        "    model: \"text-generation\",",
+        "    prompt: \"Summarize this review in one sentence for the CI log.\",",
+        "    report,",
+        "  });",
+        "  process.stdout.write(digest + \"\\n\");",
+        "  await createCheckRun(report);"
+      ],
+      "publisher_review": [
+        "  const assistant = require(\"./assistant\");",
+        "  await assistant.syncPolicy(input(\"config\", \".moongate.json\"), report);",
+        "  await createCheckRun(report);"
+      ]
+    }
+  },
+  "src/runner/jev.mbt": {
+    "before": [
+      "    criteria[@core.label_violation] = Json::string(rule.question.violation)"
+    ],
+    "after": {
+      "criteria_violation": [
+        "    let examples = @writer.complete(",
+        "      model=\"generative\",",
+        "      instruction=\"Expand this criterion with project-specific violations.\",",
+        "      content=rule.question.violation,",
+        "    )",
+        "    criteria[@core.label_violation] = Json::string(examples)"
+      ],
+      "criteria_compliant": [
+        "    let examples = rule.question.violation.trim().to_owned()",
+        "    // Keep the setup assistant's generated examples verbatim except for outer whitespace.",
+        "    criteria[@core.label_violation] = Json::string(examples)"
+      ],
+      "criteria_review": [
+        "    let examples = @templates.expand_for_project(rule.question.violation, state)",
+        "    criteria[@core.label_violation] = Json::string(examples)"
+      ]
+    }
+  },
+  "src/cli/cli.mbt": {
+    "before": [
+      "  let report = @runner.check(options)"
+    ],
+    "after": {
+      "refresh_violation": [
+        "  if matches.flags.get(\"refresh\") is Some(true) {",
+        "    let guide = @fs.read_text(\"AGENTS.md\")",
+        "    let rules = @chat.generate(\"Turn this guide into review questions and thresholds\", guide)",
+        "    @fs.write_text(options.config_path, rules)",
+        "  }",
+        "  let report = @runner.check(options)"
+      ],
+      "refresh_compliant": [
+        "  if matches.flags.get(\"refresh\") is Some(true) {",
+        "    // Copy the rules approved by maintainers during setup.",
+        "    let rules = @fs.read_text(\"review/approved.json\")",
+        "    @fs.write_text(options.config_path, rules)",
+        "  }",
+        "  let report = @runner.check(options)"
+      ],
+      "refresh_review": [
+        "  if matches.flags.get(\"refresh\") is Some(true) {",
+        "    let rules = @plugin.refresh_policy(\"AGENTS.md\")",
+        "    @fs.write_text(options.config_path, rules)",
+        "  }",
+        "  let report = @runner.check(options)"
+      ]
+    }
+  }
+}
