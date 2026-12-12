@@ -39,3 +39,22 @@ Run `python3 trial/prepare.py history /tmp/panel` with full Git history and Node
 Use `python3 trial/send.py /tmp/panel DIGEST 3 250 --dry` to verify the bound without
 a credential. The queue digest in the trial workflow must match exactly. Removing
 `--dry` uses the TypeSafe key and incurs charges. Do not send an unreviewed queue.
+
+## Paired panel frozen before live scoring
+
+Each of 20 changes is committed against two different, unchanged companion files.
+A case differs only in the fact that makes the patch correct or incorrect. The five
+families concern action input bindings, report property names, documented exit codes,
+threshold examples and release workflow claims. There are four pairs per family.
+The earlier panel informed the subject matter. No example in this panel was sent
+to Jev during development. Use `python3 -B trial/oracles.py` with the pinned compiler
+on PATH to verify labels locally. It compiles 24 MoonBit cases, tries eight isolated
+input bindings and checks eight workflow conditions without publishing a release.
+
+Prepare using `paired` instead of `history`. A bare diff is identical for both
+members of a pair. It cannot tell them apart. An abstention is reasonable here.
+The primary comparator is Git plus both snapshots. A second, lean comparator
+sends an unchanged companion just once. Each panel has 140 distinct requests,
+three rounds, and a hard cap of 430 attempts. Replay the same fixed cases on
+jev-1.14.0 as a sensitivity check. Compare raw top labels alongside decisions.
+A confident pass on a broken example stays a miss, including in the advisory UI.

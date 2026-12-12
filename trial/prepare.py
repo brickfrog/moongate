@@ -85,6 +85,9 @@ class Panel:
             if plain != ctx:
                 raise RuntimeError("Context differs")
             arms["git_context"] = encode({**req, "state": {"diff": patch, "context": plain}})
+            if all(v["before"] == v["after"] for v in plain):
+                files = {v["path"]: v["after"] for v in plain}
+                arms["git_once"] = encode({**req, "state": {"diff": patch, "files": files}})
         for arm, data in arms.items():
             if len(data.encode()) > 65536:
                 raise RuntimeError(("Body exceeds guard", name, arm))
@@ -174,6 +177,9 @@ if __name__ == "__main__":
         panel = Panel(args.model, directory)
         if args.stage == "history":
             history(panel)
+        elif args.stage == "paired":
+            from paired import paired
+            paired(panel, Path(directory))
         else:
             raise ValueError(args.stage)
         panel.save(args.output)
