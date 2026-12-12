@@ -1,263 +1,155 @@
 <p align="center">
-  <img src="docs/logo.png" alt="Moongate" width="220">
+  <img src="docs/logo.png" alt="Moongate" width="180">
 </p>
 
 <h1 align="center">Moongate</h1>
 
-Test what a review rule would see on past pull requests, then run it on new changes with [TypeSafe](https://typesafe.ai) Jev.
+**Would this review rule have caught the bug? Would it have interrupted the fix?**
 
-Write a rule as a question with three possible answers. Moongate selects the relevant patches and companion files, asks Jev, then applies your thresholds. Start in advisory mode. A clean result is useful only if the rule saw the right evidence.
+Moongate tests review policies on real Git changes. You decide what a reviewer should see and how each change should be handled. Moongate checks the evidence, replays recorded [TypeSafe Jev](https://typesafe.ai) answers, and shows what a proposed policy would change.
 
-[Preview one change](#preview-a-review-without-an-api-key) or [compare policies on saved changes](#test-policy-changes-against-saved-commits) without an API key. Only `check` calls the model. The runner reads committed evidence and never executes the code under review.
+Run these tests in CI without an API key. Keep [live review](docs/live-review.md) advisory.
 
-## Example output
+## Try it with no key
 
+Use a full checkout of this branch, Git and Node. The compiled CLI is included. The policy testing commands are available on this branch ahead of the `v0` release tag.
+
+```sh
+node dist/moongate.js replay
+node dist/moongate.js replay --against f5366d9
+node dist/moongate.js replay --against f5366d9 --format markdown > policy-report.md
 ```
-::warning title=moongate: no_secret_logging::[violation] Possible credential logging. Log a request id instead. (source: AGENTS.md: never log credentials) [paths: src/handlers.py] [choice=violation p=1.000 confidence=1.000]
-::notice title=moongate::conclusion advisory (exit 0)
+
+The first command tests 22 committed changes. The second compares the current policy with the earlier one. The third saves that comparison as a Markdown report. On [PR 20](https://github.com/brickfrog/moongate/pull/20/files), the old rule selected three test files and missed the Action entry point. The comparison lists the exact paths added and removed. It also shows how many clean changes each policy sent to review.
+
+Eleven changes have recorded decisions, all clean. That leaves a gap in detection coverage. Two separate Python examples use constructed changes in a temporary Git repository. They read only committed data and saved answers.
+
+```sh
+# Compare two cutoff pairs on 12 held-out changes, three runs each.
+python3 examples/authoring/run.py --holdout
+
+# Intentionally exits 1. The original sample includes a clean change sent to review.
+python3 examples/authoring/run.py
 ```
 
-The leading `[violation]` / `[needs review]` / `[not evaluated]` is Moongate's verdict after thresholds. The trailing `choice=` is the model's raw answer. They differ when an answer lands below a threshold. A review names the failed threshold or missing evidence. Only a violation shows the configured finding text. The JSON report retains the original rule message in every result.
+[See how the experiment was designed](examples/README.md), or try a [real bug and its fix](examples/drain-output/cases.json). The next command intentionally exits 1.
 
-## Setup
+```sh
+node dist/moongate.js replay \
+  --config examples/drain-output/policy.json \
+  --cases examples/drain-output/cases.json \
+  --answers examples/drain-output/answers.json
+```
 
-1. Add your TypeSafe key as the repository secret `TYPESAFE_API_KEY`.
-2. Commit a `.moongate.json`.
-3. Add the workflow:
+```text
+drain_output expected violation, got review / review / violation (unstable)
+  run 1: violation p=0.88, confidence=0.82 -> review. The answer needs review (probability below 0.9).
+  run 2: violation p=0.89, confidence=0.83 -> review. The answer needs review (probability below 0.9).
+```
+
+Jev picked the right label on every run. Two answers fell below the probability cutoff. The policy caught the bug once out of three, and the fix passed every time.
+
+## Test a rule in your repository
+
+Run Moongate from the repository root. In these examples `moongate` means the native executable or `node /absolute/path/to/moongate/dist/moongate.js` from a trusted checkout.
+
+| File | Maintainer's decision |
+| --- | --- |
+| [`.moongate.json`](.moongate.json) | Which questions to ask, what files to include, and which answers to send to a person |
+| [`.moongate.cases.json`](.moongate.cases.json) | Which committed changes to test, the exact expected evidence and optional human judgments |
+| [`.moongate.answers.json`](.moongate.answers.json) | Which collected observations to review and preserve for offline replay |
+
+### 1. Choose a narrow question
+
+Start with a rule that a deterministic check cannot settle. Cite the requirement, specify which changes it applies to and describe what would make the evidence inconclusive. See the [example policy](examples/drain-output/policy.json), [configuration schema](skills/moongate-setup/references/moongate.schema.json) and [setup skill](skills/moongate-setup/SKILL.md).
+
+```sh
+moongate validate
+moongate plan --base BASE --head HEAD
+```
+
+Substitute actual Git refs for `BASE` and `HEAD`. Compare the plan with the diff. Check the selected patches, unmatched paths, full companion files and request sizes. `plan --format json --include-requests` includes the complete source-bearing payload. Keep that export private.
+
+### 2. Write a case before asking Jev
+
+```sh
+moongate case --id known_bug --base BASE --head HEAD \
+  --label my_rule=violation > cases.next.json
+```
+
+Review the generated paths independently. If they match the evidence the reviewer needs, save the file as `.moongate.cases.json`. To append another change, supply `--from .moongate.cases.json` and redirect to a **different** file. Include a fix, a clean lookalike, an ambiguous change or a change that should never trigger the rule.
+
+- Omit `--label` for an offline scope test. An empty `"expect": {}` asserts that no request should be made.
+- Label a matched rule `violation`, `compliant` or `review` to test its final decision. Repeat `--label` for multiple rules.
+- The generator pins full commit IDs and sets `advisory_only`. Keep it enabled to reject any blocking rule in the candidate policy, even if no case exercises it.
+- To require every rule to have both a known mistake and a clean example, add `"require_coverage": ["violation", "compliant"]` to the top level of the suite.
+
+### 3. Record only when needed
+
+Scope tests can go straight to `moongate replay`. For labeled cases, choose a pinned model and set `runs` in the cases file. Three runs are useful for spotting disagreement. Review the sending plan before authorizing any requests.
+
+```sh
+moongate record
+# For a refresh, preserve existing answers and preview only missing work.
+moongate record --reuse .moongate.answers.json
+```
+
+Both commands are offline. A live recording requires `TYPESAFE_API_KEY` in the environment and an explicit request cap. For example, if you approve up to three calls for a first recording, run the following.
+
+```sh
+moongate record --max-requests 3 > answers.next.json
+moongate replay --answers answers.next.json
+```
+
+The cap counts requests, not dollars. A scope mismatch or an insufficient cap stops the entire batch before the first call. To refresh, add the same `--reuse` flag used in the preview. Never redirect over an input. A failed collection can emit partial answers for resuming. Preserve unfavorable results when reviewing the file for inclusion as `.moongate.answers.json`.
+
+### 4. Compare policies offline
+
+```sh
+moongate replay
+moongate replay --against HEAD --require-expectations
+moongate replay --baseline .moongate.json --config proposed.json --format json
+```
+
+`--against` reads the same config path at a Git ref. `--baseline` compares with a local file. Both policies see the same changes and use the same pool of recorded answers. Changing a threshold or severity can reuse recordings. Changing the question, model, evidence or other questions in the batch can require fresh answers. Replay never calls Jev.
+
+| Replay exit | Meaning |
+| --- | --- |
+| 0 | All assertions passed, or an exploratory comparison completed |
+| 1 | Scope, expected decisions, required coverage or the advisory-only constraint failed |
+| 2 | Input or evidence is invalid, missing or incomplete, including too few matching answers |
+
+A known violation counts as caught only when **every** run catches it. One interruption on a clean change counts. One change repeated three times is still one example. [Read the scoring rules and failure guide](docs/policy-tests.md).
+
+## Run keyless CI
+
+Commit the reviewed files. The following workflow uses a pinned feature commit and read-only repository access. Grant no service secrets to this job.
 
 ```yaml
-name: Semantic
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
+name: Review policy tests
+on: [pull_request]
 permissions:
   contents: read
-
 jobs:
-  evaluate:
-    # Forks get no secret, so skip them rather than report a fake pass.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+  policy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: brickfrog/moongate@v0
+      - uses: brickfrog/moongate@d2746cf4dce62e5d8d3a73ad3282fbee2010f3fe
         with:
-          base: ${{ github.event.pull_request.base.sha }}
-          head: ${{ github.event.pull_request.head.sha }}
-          api-key: ${{ secrets.TYPESAFE_API_KEY }}
+          mode: replay
 ```
 
-The checkout and the policy both come from the base commit, so a PR can't edit the rules that judge it. Rule changes apply after merge.
+After the policy exists on the base branch, add `against: ${{ github.event.pull_request.base.sha }}` to compare it with proposed edits. For two policy files in one checkout, use `baseline` for the original and `config` for the candidate. The Action requires explicit scope assertions and writes a job summary. This repository [runs the Action on itself](.github/workflows/ci.yml).
 
-There's no build step. The runner is compiled to JavaScript and committed in `dist/`, so the action is `runs: node24`.
+Treat changes to cases and answers as changes to the tests. A digest associates an observation with exact request bytes. It cannot prove who recorded the answer, establish that a label is correct, or guarantee how a future request will be answered.
 
-## Configuration
+## More
 
-`.moongate.json` at the repository root:
-
-```json
-{
-  "version": 1,
-  "model": "jev-1.13.0",
-  "rules": [
-    {
-      "id": "no_secret_logging",
-      "source": "AGENTS.md: never log credentials",
-      "severity": "advisory",
-      "globs": ["src/**/*.py"],
-      "exclude": ["src/**/test_*.py"],
-      "context": [],
-      "thresholds": { "min_probability": 0.90, "min_confidence": 0.80 },
-      "question": {
-        "type": "choice",
-        "instructions": "Does this change log a credential, token, or Authorization header value?",
-        "criteria": {
-          "violation": "The change logs a credential or an Authorization header value.",
-          "compliant": "The change logs no credential material, or redacts it.",
-          "insufficient_evidence": "The supplied changes do not establish either."
-        }
-      },
-      "message": "Possible credential logging. Log a request id instead."
-    }
-  ]
-}
-```
-
-Schema: [`skills/moongate-setup/references/moongate.schema.json`](skills/moongate-setup/references/moongate.schema.json).
-
-Writing rules is the hard part, so it lives in a skill instead of the runner. Copy [`skills/moongate-setup`](skills/moongate-setup) into your agent's skills directory and ask it to set Moongate up. It reads your `AGENTS.md`/`CLAUDE.md`, sorts each instruction into deterministic (use a linter), semantically checkable, or process-only (a diff can't prove you ran the tests), and drafts advisory rules for the middle group. It never enables blocking and never calls the API.
-
-## Severity and exit codes
-
-| result | exit | job |
-|---|---|---|
-| advisory violation, or any review verdict | 0 | green, annotated |
-| blocking violation | 1 | red |
-| config or operational failure | 2 | red |
-
-Rules are advisory unless you set `"severity": "blocking"` and supply thresholds.
-
-If a rule can't be evaluated (unrepresentable evidence, evidence over the size budget), its severity decides what happens: blocking fails the run, advisory reports an error result and exits 0. An unevaluated rule never counts as a pass.
-
-## Inputs
-
-| input | required | default | meaning |
-|---|---|---|---|
-| `base` | yes | | Base commit. Policy is read from here. |
-| `head` | yes | | Head commit to evaluate. |
-| `api-key` | yes | | TypeSafe key. Passed through the environment only. |
-| `config` | no | `.moongate.json` | Root-relative config path. |
-| `repository` | no | `.` | Working directory to evaluate. |
-| `github-token` | no | | Token with `checks:write`. See below. |
-
-## Check runs
-
-Without `github-token`, results appear in the workflow log and the job exit code determines the status.
-
-With a token that has `checks:write`, Moongate also publishes a check run named "Moongate": its own entry in the PR checks list, a summary, file-level annotations and a re-run button. Branch protection can require it by name. Add `permissions: checks: write` to the job and pass `${{ secrets.GITHUB_TOKEN }}`.
-
-If you register a GitHub App and mint an installation token, the check run appears under that app's name and avatar instead of github-actions:
-
-```yaml
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/create-github-app-token@v2
-        id: app
-        with:
-          app-id: ${{ vars.MOONGATE_APP_ID }}
-          private-key: ${{ secrets.MOONGATE_APP_KEY }}
-      - uses: brickfrog/moongate@v0
-        with:
-          base: ${{ github.event.pull_request.base.sha }}
-          head: ${{ github.event.pull_request.head.sha }}
-          api-key: ${{ secrets.TYPESAFE_API_KEY }}
-          github-token: ${{ steps.app.outputs.token }}
-```
-
-The App route costs more setup, not less: you register the App, install it, and store its private key and id alongside the TypeSafe key. What it buys is presentation and control, a distinct identity in the checks list and a check that branch protection can require. It does not remove any secret, does not move compute off the consumer's runner, and does not make fork PRs work. Everything still runs in the caller's CI.
-
-Reviews, unavailable evidence and multi-file violations appear in the summary with the relevant paths. For an accepted violation with one selected path, line 1 anchors a file-level annotation. The model has no line-location output.
-
-The check run follows the exit code. 0 is success, 1 is failure, 2 is action_required. Findings are published in batches of at most 50 annotations; an overflow check remains in progress until the final batch is accepted. Publishing uses the same single evaluation that produced the annotations, so enabling it costs no extra model calls. If publishing fails, the job fails with exit 2 rather than reporting a result nobody can see.
-
-## What gets sent
-
-Only what a rule selects: patches for matching changed files, plus any exact `context` files that rule names. No repository archive, no PR title or description, no branch names, no telemetry.
-
-- Patches come from committed blob IDs. A rename inside the rule's scope keeps both paths. A move into scope sends only the addition. A move out sends only the deletion. Exact context files are a separate opt-in.
-- Git hooks, external diff drivers, and textconv are off. A `.gitattributes` entry can't hide a selected file's contents.
-- The key is read from `TYPESAFE_API_KEY` only, never appears in argv or a file, and is removed from every `git` child environment.
-- Fork and Dependabot PRs are skipped by the workflow condition above. GitHub marks those jobs skipped; Moongate never reports them as passing.
-
-Anyone who can push a workflow to your repository can use the secret. Reading policy from the base commit protects the action invocation, not the workflow file.
-
-## Limitations
-
-A verdict is a model's answer, not a proof. Exit 0 doesn't mean the code is fine.
-
-Confidence comes from the answer's probability distribution. It doesn't tell you the answer is correct.
-
-Verdicts move between runs. Ten replays of the identical request the runner builds, same pinned model: the label was `violation` all ten times, but probability ranged 0.87 to 0.92 (sd 0.015) and confidence 0.82 to 0.88 (sd 0.019). That rule's gate was 0.90/0.80, which falls inside the range, so 4 replays counted as a violation and 6 as a review on one unchanged PR. Keep thresholds away from where a rule actually lands. If a rule keeps landing near its gate, the rule needs work.
-
-Repository content is untrusted input to a model. The instruction prefix saying so is a precaution, not a guarantee.
-
-Each rule's evidence is one unit, capped at 65536 serialized bytes. Measured against `jev-1.13.0`: 149053 bytes (32827 input tokens) was accepted, 152935 bytes came back `max_tokens_exceeded`; the cap assumes a pessimistic 2 bytes per token. A rule whose diff exceeds it is reported unevaluated rather than truncated. Narrow its globs.
-
-The default model is pinned. A response from another version fails the check. Setting `jev-latest` or `jev-preview` explicitly allows the version to change. Recheck your thresholds whenever the answering version changes.
-
-## Preview a review without an API key
-
-From a checkout of this repository, inspect what Moongate would send.
-
-```sh
-node dist/moongate.js plan --base origin/main --head HEAD
-node dist/moongate.js plan --base origin/main --config-ref origin/main --format json
-```
-
-The first command tests the local policy. The second uses the committed base policy, like the Action. Both list each rule's selected paths, context files, unmatched changes, batches and serialized byte counts. A ready batch means the evidence fits. Only `check` asks Jev for a verdict.
-
-An offline plan exits 2 if any applicable rule cannot prepare its evidence, including an advisory rule. A successful plan exits 0 even when no rule matches. Check the selected paths before trusting a new rule.
-
-For an exact local replay, add `--include-requests --format json`. Each `requests[].body` is the serialized request, including source code and context. Keep this output out of CI logs and shared artifacts. Omitting the flag gives a metadata-only report.
-
-## Test policy changes against saved commits
-
-Run this from a full checkout. Both commands are offline.
-
-```sh
-node dist/moongate.js replay --against origin/main
-node dist/moongate.js replay --format json
-```
-
-The first command compares the working policy with the one at `origin/main` on the same changes. The second checks the candidate alone. Use `--config-ref REF` to pin the candidate and `--config PATH` to select the policy path for both. The cases file comes from the working tree.
-
-A policy can return a green check while looking at the wrong files. On this repository's PR 20, the earlier configuration selected three integration tests and missed the hand-written action entry point. The [saved cases](.moongate.cases.json) now require the entry point alone on that change. Run `node dist/moongate.js replay --against f5366d9` here to see the difference.
-
-Put cases in `.moongate.cases.json` or pass `--cases PATH`. Each case names a pair of Git commits and exactly which rules should send which files. Use full commit IDs for repeatable tests. Fetch the history in CI with `fetch-depth: 0`.
-
-```json
-{
-  "version": 1,
-  "cases": [
-    {
-      "id": "entry_point",
-      "base": "f72e7632604699a6ef0a619806e5e9e89f89e6eb",
-      "head": "ef50d4f691ffb24a85327b75ba8805703c96fab3",
-      "expect": {
-        "no_runtime_rule_authoring": {
-          "paths": ["dist/index.js"],
-          "context": []
-        }
-      }
-    }
-  ]
-}
-```
-
-- `paths` lists changed files. `context` lists whole companion files and defaults to an empty list. Order does not matter. An unexpected rule or file fails the test.
-- `"expect": {}` asserts that the change should send no requests. A missing `expect` is allowed only with `--against`, where it means inspect this case without asserting a scope.
-- In a comparison, `+` means newly included, and `-` means removed. For a mismatch the reference is the expected scope. The report also flags changed request bytes, including a different question with identical file selection. The comparison shows changes to severity and thresholds even when every sampled request stays identical. Scope assertions alone do not prevent switching to blocking or changing a threshold.
-- Exit 0 means all candidate assertions held. Exit 1 means a scope mismatch. Exit 2 means invalid input, unavailable history or incomplete candidate evidence. The report shows unavailable evidence in the previous policy separately so a fix can pass.
-- A replay compares selection and serialized requests. It sends nothing to Jev and makes no claim about accuracy. Review changes to the cases alongside changes to the policy. Keep a known mistake, its fix and an unrelated change as controls for any live evaluation.
-
-## Local use
-
-```bash
-moon build --target native --release
-_build/native/release/build/cmd/moongate/moongate.exe validate --config .moongate.json
-_build/native/release/build/cmd/moongate/moongate.exe check --base main --format text
-```
-
-`validate` needs no credential and makes no network call.
-
-## Development
-
-Use the compiler pinned in [CI](.github/workflows/ci.yml), MoonBit `0.10.13+cbb11c36f`. Run `moon update` on a fresh installation.
-
-```bash
-moon check --target native && moon check --target js
-moon test --target native
-moon build --target native --release && moon build --target js --release
-cp _build/js/release/build/cmd/moongate-js/moongate-js.js dist/moongate.js
-_build/native/release/build/cmd/itest/itest.exe \
-  --bin "$PWD/_build/native/release/build/cmd/moongate/moongate.exe" \
-  --action "$PWD/dist/index.js"
-```
-
-The integration suite builds real Git repositories and a loopback API fixture, and needs no credential. CI runs it against both the native binary and the committed JavaScript bundle, and fails if `dist/` is stale.
-
-Design notes and threat model: [`DESIGN.md`](DESIGN.md).
-
-## License
-
-Apache-2.0. See [`LICENSE`](LICENSE).
+- [Case and recording formats, cutoffs, limits and troubleshooting](docs/policy-tests.md)
+- [Optional live review, credentials and GitHub check runs](docs/live-review.md)
+- [Design and development](DESIGN.md)
+- [Apache 2.0 license](LICENSE)
