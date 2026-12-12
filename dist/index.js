@@ -28,8 +28,17 @@ function fail(message) {
 
 const base = input("base", "");
 const head = input("head", "");
-if (base === "" || head === "") {
+// Existing workflows supply base/head without mode. A new installation
+// with no inputs runs only local policy tests.
+const mode = input("mode", base || head ? "check" : "replay");
+if (mode !== "replay" && mode !== "check") {
+  fail("Choose 'replay' for policy tests or 'check' for live review.");
+}
+if (mode === "check" && (base === "" || head === "")) {
   fail("Both 'base' and 'head' inputs are required.");
+}
+if (mode === "check" && ["cases", "answers", "against"].some(name => input(name, ""))) {
+  fail("The cases, answers and against inputs require replay mode.");
 }
 
 const repository = path.resolve(input("repository", "."));
@@ -42,7 +51,7 @@ try {
 // The key reaches the runner through the environment only: never argv, never
 // a file, never the log.
 const apiKey = input("api-key", "");
-if (apiKey !== "") {
+if (mode === "check" && apiKey !== "") {
   process.env.TYPESAFE_API_KEY = apiKey;
 }
 // The real variable names keep their dashes: GitHub only uppercases and
@@ -68,7 +77,14 @@ const argv = [
   "github",
 ];
 
-if (githubToken === "") {
+if (mode === "replay") {
+  delete process.env.TYPESAFE_API_KEY;
+  delete process.env.TYPESAFE_BASE_URL;
+  if (base || head || apiKey || githubToken) {
+    fail("Omit base, head and credentials in replay mode. Use against to compare policies.");
+  }
+  replayPolicy();
+} else if (githubToken === "") {
   // No token: annotations on stdout are the whole output, so run the runner
   // in this process and let it own the exit code.
   process.argv = [process.argv[0], __filename, ...argv];
@@ -77,6 +93,46 @@ if (githubToken === "") {
   publishCheckRun().catch((err) => {
     fail("Check run publication failed: " + (err && err.message ? err.message : String(err)));
   });
+}
+
+// Run once. Reuse the CLI's report for both the log and the step summary,
+// preserving the distinction between a failed assertion and a broken test.
+function replayPolicy() {
+  const { spawnSync } = require("node:child_process");
+  const args = [path.join(__dirname, "moongate.js"), "replay", "--require-expectations"];
+  for (const name of ["config", "cases", "answers", "against"]) {
+    const value = input(name, "");
+    if (value) args.push("--" + name, value);
+  }
+  const result = spawnSync(process.execPath, args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.error || result.signal || ![0, 1, 2].includes(result.status)) {
+    fail("Could not complete policy replay.");
+  }
+  // Treat case names and paths as data in both workflow commands and Markdown.
+  const log = (result.stdout + result.stderr).replace(/##\[/g, "## [")
+    .replace(/^(\s*)::/gm, "$1: :");
+  process.stdout.write(log);
+  const title = ["Policy tests passed", "Policy tests failed", "Policy tests incomplete"][result.status];
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) {
+    const bytes = Buffer.from(log);
+    const body = bytes.length > 64000
+      ? bytes.subarray(0, 31000).toString() + "\n\n… Full report in the workflow log …\n\n"
+        + bytes.subarray(-31000).toString()
+      : log;
+    try {
+      require("node:fs").appendFileSync(summary,
+        "### " + title + "\n\n    " + body.replace(/\r\n?|\n/g, "\n    ") + "\n\n");
+    } catch {
+      fail("Could not write the policy test summary.");
+    }
+  }
+  if (result.status !== 0) process.stdout.write("::error title=moongate::" + title + ". See the replay report.\n");
+  process.exitCode = result.status;
 }
 
 // Publishing a check run needs the structured report as well as the

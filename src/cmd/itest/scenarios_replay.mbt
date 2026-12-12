@@ -118,6 +118,11 @@ async fn test_replay(fixture : Fixture) -> Unit {
   )
   let threshold_change = run_cli(repo, compare)
   expect_exit("compare-only cases", threshold_change, 0)
+  expect_exit(
+    "strict comparisons reject cases that assert nothing",
+    run_cli(repo, compare + ["--require-expectations"]),
+    2,
+  )
   check(
     "routing change needs no fresh requests",
     text_of(field(report(threshold_change), "changed_cases")) == "0" &&

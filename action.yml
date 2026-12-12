@@ -1,5 +1,5 @@
-name: Moongate CI
-description: Evaluate committed repository changes against semantic rules with TypeSafe Jev
+name: Moongate
+description: Test review policies against labeled Git changes offline, with optional live TypeSafe Jev review
 author: brickfrog
 
 branding:
@@ -7,12 +7,24 @@ branding:
   color: purple
 
 inputs:
+  mode:
+    description: Use replay for offline policy tests or check for live review. Defaults to replay unless base or head is supplied.
+    required: false
+  cases:
+    description: Cases file for replay. Defaults to .moongate.cases.json.
+    required: false
+  answers:
+    description: Recorded answers for replay. Defaults to .moongate.answers.json for labeled cases.
+    required: false
+  against:
+    description: Also score the policy at this commit during replay.
+    required: false
   base:
-    description: Base commit or ref. Policy is always read from this commit.
-    required: true
+    description: Required for check. Live review always reads policy from this commit.
+    required: false
   head:
-    description: Head commit or ref to evaluate.
-    required: true
+    description: Required for check. Head commit or ref to evaluate.
+    required: false
   repository:
     description: Working directory of the repository under evaluation.
     required: false
@@ -22,11 +34,11 @@ inputs:
     required: false
     default: .moongate.json
   api-key:
-    description: TypeSafe API key. Reaches the runner through the environment only.
-    required: true
+    description: TypeSafe API key for check only. Passed through the environment.
+    required: false
   github-token:
     description: >-
-      Token with checks:write. Supplying it publishes a "Moongate" check run
+      Optional token with checks:write for check only. Publishes a "Moongate" check run
       with a summary and single-file findings in addition to the workflow log.
       A GitHub App installation token makes the check run appear under that
       app and lets branch protection require it by name.
