@@ -98,6 +98,9 @@ async fn Plan::select(
   mb : String,
   changes : Array[ChangeRecord],
 ) -> Unit {
+  // Replay prepares both sides directly from one resolved diff. Each must
+  // pack its own model, including when the names have equal byte lengths.
+  self.model = config.model
   let covered : Map[String, Unit] = Map([])
   let groups : Map[String, Group] = Map([])
   for rule in config.rules {

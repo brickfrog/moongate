@@ -27339,6 +27339,7 @@ function _M0MP39brickfrog8moongate6runner4Plan6selectN16_2aasync__driverS1547(_s
   }
 }
 function _M0MP39brickfrog8moongate6runner4Plan6select(self, config, base, head, mb, changes, _cont, _err_cont) {
+  self.model = config.model;
   const _bind$3 = [];
   const covered = _M0MPB3Map3MapGsuE(new _M0TPB9ArrayViewGUsuEE(_bind$3, 0, 0), undefined);
   const _bind$4 = [];

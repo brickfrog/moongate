@@ -140,6 +140,30 @@ async fn test_replay(fixture : Fixture) -> Unit {
     Json::array([]),
     clip(edited.stdout),
   )
+  for model in ["jev-1.14.0", "jev-preview"] {
+    repo.write(
+      ".moongate.json",
+      config([rule([])]).replace_all(old="jev-1.13.0", new=model),
+    )
+    let switched = run_cli(repo, compare)
+    let result = report(switched)
+    let prepared = run_cli(repo, [
+      "plan", "--base", base, "--head", head, "--format", "json",
+    ])
+    let batch = array_of(field(report(prepared), "requests"))[0]
+    check(
+      "a model change invalidates answers even if serialized lengths agree",
+      text_of(field(result, "changed_cases")) == "1" &&
+      text_of(field(result, "model")) == model &&
+      field(field(result, "current"), "bytes") == field(batch, "bytes") &&
+      (
+        field(field(result, "current"), "bytes") ==
+        field(field(result, "previous"), "bytes")
+      ) ==
+      (model == "jev-1.14.0"),
+      clip(switched.stdout),
+    )
+  }
   for
     invalid in [
       ["replay", "--cases", "history.json"],
