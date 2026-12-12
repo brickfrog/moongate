@@ -65,6 +65,7 @@ pub fn Plan::render_json(
       "batch": (index + 1).to_json(),
       "rules": batch.ids.to_json(),
       "bytes": batch.bytes.to_json(),
+      "sha256": batch.digest().to_json(),
     }
     if include_requests {
       summary["body"] = Json::string(batch.body)

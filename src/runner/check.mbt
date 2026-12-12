@@ -98,7 +98,11 @@ pub async fn read_local_config(path : String) -> String {
 }
 
 ///|
-async fn read_local_text(path : String, what : String) -> String {
+async fn read_local_text(
+  path : String,
+  what : String,
+  limit? : Int = @core.max_config_bytes,
+) -> String {
   let kind = (@host.current().path_kind)(path)
   if kind is @host.Missing {
     raise @core.GateError("\{what} '\{@core.sanitize_line(path)}' not found.")
@@ -109,8 +113,8 @@ async fn read_local_text(path : String, what : String) -> String {
     )
   }
   let size = (@host.current().file_size)(path)
-  if size > @core.max_config_bytes.to_int64() {
-    raise @core.GateError("\{what} exceeds the 1 MiB limit.")
+  if size > limit.to_int64() {
+    raise @core.GateError("\{what} exceeds the \{limit / 1048576} MiB limit.")
   }
   let data = (@host.current().read_file)(path)
   @utf8.decode(data[:]) catch {

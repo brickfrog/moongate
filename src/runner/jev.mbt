@@ -196,6 +196,13 @@ fn Batch::make(
 }
 
 ///|
+/// Bind every answer to the exact production payload, including the other
+/// questions in this batch. Thresholds are applied after inference.
+fn Batch::digest(self : Batch) -> String {
+  @crypto.bytes_to_hex_string(@crypto.sha256(@utf8.encode(self.body)))
+}
+
+///|
 /// Evaluate a single batch supplied by a library caller.
 pub async fn evaluate(
   model : String,

@@ -8,7 +8,11 @@
 /// The thresholds are routing values chosen before any measurement on this
 /// repository; clearing them is not evidence that a verdict is correct.
 pub fn decide(rule : Rule, answer : ChoiceAnswer) -> Decision {
-  let t = rule.thresholds
+  decide_at(rule.thresholds, answer)
+}
+
+///|
+fn decide_at(t : Thresholds, answer : ChoiceAnswer) -> Decision {
   let clears = answer.probability_of(answer.choice) >= t.min_probability &&
     answer.confidence >= t.min_confidence
   if !clears {

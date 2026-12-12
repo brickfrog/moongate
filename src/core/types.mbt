@@ -99,6 +99,7 @@ pub fn ChoiceAnswer::to_json_value(self : ChoiceAnswer) -> Json {
 ///|
 pub(all) struct JevResponse {
   model : String
+  input_tokens : Int?
   answers : Map[String, ChoiceAnswer]
 }
 

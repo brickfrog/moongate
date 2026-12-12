@@ -3,4 +3,5 @@ import {
   "brickfrog/moongate/host",
   "brickfrog/moongate/runner",
   "moonbitlang/core/argparse",
+  "moonbitlang/core/string",
 }

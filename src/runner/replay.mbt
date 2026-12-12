@@ -1,6 +1,6 @@
 ///|
 /// A replay uses one or two fixed policies across a list of committed changes.
-/// Only scope metadata survives the comparison of each pair of plans.
+/// Policy comparisons use identical commits and a shared set of recordings.
 pub(all) struct ReplayOptions {
   cases_path : String
   config_path : String
@@ -107,6 +107,15 @@ priv struct Totals {
 }
 
 ///|
+fn request_count(n : Int) -> String {
+  if n == 1 {
+    "1 request"
+  } else {
+    "\{n} requests"
+  }
+}
+
+///|
 fn Totals::new() -> Totals {
   { applicable: 0, requests: 0, bytes: 0L, incomplete: 0, }
 }
@@ -135,7 +144,7 @@ fn Totals::json(self : Totals) -> Json {
 
 ///|
 fn Totals::describe(self : Totals) -> String {
-  "\{self.applicable} matched, \{self.requests} requests, \{self.bytes} bytes, \{self.incomplete} incomplete"
+  "\{self.applicable} matched, \{request_count(self.requests)}, \{self.bytes} bytes, \{self.incomplete} incomplete"
 }
 
 ///|
@@ -204,8 +213,12 @@ fn policy_diff(before : @core.Config, after : @core.Config) -> Array[String] {
 }
 
 ///|
-pub async fn replay(options : ReplayOptions) -> ReplayReport {
-  run_replay(options) catch {
+pub async fn replay(
+  options : ReplayOptions,
+  answers_path? : String,
+  require_expectations? : Bool = false,
+) -> ReplayReport {
+  run_replay(options, answers_path, require_expectations) catch {
     err => {
       let error = @core.safe_message(err)
       {
@@ -223,22 +236,35 @@ pub async fn replay(options : ReplayOptions) -> ReplayReport {
 }
 
 ///|
-async fn run_replay(options : ReplayOptions) -> ReplayReport {
+async fn run_replay(
+  options : ReplayOptions,
+  answers_path : String?,
+  require_expectations : Bool,
+) -> ReplayReport {
   assert_repo_root()
-  let cases = @core.parse_cases(
-    read_local_text(options.cases_path, "Cases file"),
-    comparison=options.against is Some(_),
+  let (policy, config_ref) = load_policy(
+    options.config_path,
+    options.config_ref,
   )
-  let config_ref = match options.config_ref {
-    Some(name) => Some(resolve_commit(name, "config ref"))
-    None => None
+  let suite = load_suite(
+    options.cases_path,
+    policy,
+    comparison=!require_expectations && options.against is Some(_),
+  )
+  let cases = suite.cases
+  let violations = policy_issues(suite, policy)
+  let answers : @core.Recordings = match answers_path {
+    Some(path) => load_answers(path)
+    None => {
+      let path = ".moongate.answers.json"
+      if suite.has_outcomes() &&
+        !((@host.current().path_kind)(path) is @host.Missing) {
+        load_answers(path)
+      } else {
+        { by_digest: Map([]), }
+      }
+    }
   }
-  let policy = @core.parse_config(
-    match config_ref {
-      Some(oid) => config_from_commit(oid, options.config_path)
-      None => read_local_config(options.config_path)
-    },
-  )
   let against = match options.against {
     Some(name) => Some(resolve_commit(name, "comparison ref"))
     None => None
@@ -255,6 +281,13 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
   let mut asserted = 0
   let mut mismatches = 0
   let mut changed = 0
+  let mut missing = 0
+  let seen = Map([])
+  let scores = new_scores(policy)
+  let previous_scores = match prior {
+    Some(previous) => new_scores(previous)
+    None => Map([])
+  }
   let policy_changes = match prior {
     Some(previous) => policy_diff(previous, policy)
     None => []
@@ -262,16 +295,11 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
   for change in policy_changes {
     out.write_string("policy \{change}\n")
   }
+  for issue in violations {
+    out.write_string("policy mismatch: \{issue}\n")
+  }
   for entry in cases {
-    let (base, head, mb, records) = try {
-      let base = resolve_commit(entry.base, "base")
-      let head = resolve_commit(entry.head, "head")
-      let mb = merge_base(base, head)
-      (base, head, mb, raw_changes(mb, head))
-    } catch {
-      err =>
-        raise @core.GateError("Case '\{entry.id}': \{@core.safe_message(err)}")
-    }
+    let (base, head, mb, records) = resolve_case(entry, seen)
     let prepared = Plan::new()
     prepared.select(policy, base, head, mb, records)
     let current = prepared.snapshot()
@@ -283,7 +311,22 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
         scope_diff(expected, current.scope)
       }
     }
-    if !issues.is_empty() {
+    let results = prepared.assess(
+      entry,
+      current.scope,
+      answers,
+      suite.runs,
+      scores,
+    )
+    let missed = []
+    for id, result in results {
+      if result.status == "missing_answers" {
+        missing += 1
+      } else if result.status == "mismatch" {
+        missed.push(id)
+      }
+    }
+    if !issues.is_empty() || !missed.is_empty() {
       mismatches += 1
     }
     let row : Map[String, Json] = {
@@ -294,14 +337,24 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
       "current": ToJson::to_json(current),
       "asserted": (entry.expect is Some(_)).to_json(),
       "mismatches": issues.to_json(),
+      "outcome_mismatches": missed.to_json(),
+      "outcomes": results.to_json(),
     }
     out.write_string(
-      "case \{entry.id}: \{current.requests} requests, \{current.bytes} bytes",
+      "case \{entry.id}: \{request_count(current.requests)}, \{current.bytes} bytes",
     )
     if prior is Some(previous) {
       let before = Plan::new()
       before.select(previous, base, head, mb, records)
       let baseline = before.snapshot()
+      let then = before.assess(
+        entry,
+        baseline.scope,
+        answers,
+        suite.runs,
+        previous_scores,
+      )
+      row["previous_outcomes"] = then.to_json()
       old.add(baseline)
       let changes = scope_diff(baseline.scope, current.scope)
       let different = !same_requests(before, prepared)
@@ -311,7 +364,7 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
       if different {
         changed += 1
         out.write_string(
-          " (was \{baseline.requests} requests, \{baseline.bytes} bytes, request changed)",
+          " (was \{request_count(baseline.requests)}, \{baseline.bytes} bytes, request changed)",
         )
       }
       for delta in changes {
@@ -320,6 +373,14 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
       for error in baseline.errors {
         out.write_string("\n  previous error: \{error}")
       }
+      for id, result in then {
+        if result.summary() != results[id].summary() {
+          out.write_string("\n  \{id} previously: \{result.summary()}")
+        }
+      }
+    }
+    for id, result in results {
+      result.describe(id, out)
     }
     for issue in issues {
       out.write_string("\n  mismatch: \{issue}")
@@ -330,9 +391,9 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
     out.write_string("\n")
     rows.push(Json::object(row))
   }
-  let exit_code = if total.incomplete > 0 {
+  let exit_code = if total.incomplete > 0 || missing > 0 {
     2
-  } else if mismatches > 0 {
+  } else if mismatches > 0 || !violations.is_empty() {
     1
   } else {
     0
@@ -346,6 +407,10 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
     "current": total.json(),
     "asserted": asserted.to_json(),
     "mismatches": mismatches.to_json(),
+    "policy_mismatches": violations.to_json(),
+    "minimum_runs": suite.runs.to_json(),
+    "missing_answers": missing.to_json(),
+    "scores": scores.to_json(),
     "exit_code": exit_code.to_json(),
     "errors": Json::array([]),
   }
@@ -353,18 +418,41 @@ async fn run_replay(options : ReplayOptions) -> ReplayReport {
     json["against"] = json_ref(against)
     json["previous_model"] = previous.model.to_json()
     json["previous"] = old.json()
+    json["previous_scores"] = previous_scores.to_json()
     json["policy_changed"] = (previous != policy).to_json()
     json["policy_changes"] = policy_changes.to_json()
     json["changed_cases"] = changed.to_json()
     out.write_string("Previous: \{old.describe()}\n")
+    if suite.has_outcomes() {
+      for id, score in previous_scores {
+        score.describe(id, out)
+      }
+    }
     out.write_string("Changed requests in \{changed} cases.\n")
     if previous != policy && changed == 0 {
       out.write_string("Policy changed without changing any sampled request.\n")
     }
   }
   out.write_string("Current: \{total.describe()}\n")
+  if suite.has_outcomes() {
+    for id, score in scores {
+      score.describe(id, out)
+    }
+  } else {
+    out.write_string("Scope only. No expected outcomes were supplied.\n")
+  }
+  if missing > 0 {
+    out.write_string(
+      "Missing or incomplete recordings for \{missing} expected decisions. Preview requests with 'moongate record' and use --reuse to retain prior answers.\n",
+    )
+  }
+  let status = match exit_code {
+    0 => if asserted == 0 { "Compared" } else { "Passed" }
+    1 => "Failed"
+    _ => "Incomplete"
+  }
   out.write_string(
-    "\{cases.length()} cases, \{asserted} asserted, \{mismatches} mismatched. No API calls.\n",
+    "\{status}. Cases: \{cases.length()} total, \{asserted} asserted, \{mismatches} mismatched. Policy mismatches: \{violations.length()}. No API calls.\n",
   )
   { text: out.to_string(), json: Json::object(json), exit_code, }
 }

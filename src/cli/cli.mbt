@@ -2,7 +2,7 @@
 let version : String = "0.1.0"
 
 ///|
-fn diff_options(formats : String) -> ArrayView[@argparse.OptionArg] {
+fn diff_options() -> Array[@argparse.OptionArg] {
   [
     @argparse.OptionArg(
       "base",
@@ -25,7 +25,6 @@ fn diff_options(formats : String) -> ArrayView[@argparse.OptionArg] {
       long="config-ref",
       about="Read the configuration from this commit instead of the working tree",
     ),
-    @argparse.OptionArg("format", long="format", about=formats),
   ]
 }
 
@@ -57,7 +56,14 @@ fn build_command() -> @argparse.Command {
         about="Also write the JSON report to stderr, framed by \"--- moongate report begin ---\" and \"--- moongate report end ---\" lines because that stream also carries diagnostics",
       ),
     ],
-    options=diff_options("Output format: text, json or github"),
+    options=(diff_options() +
+      [
+        @argparse.OptionArg(
+          "format",
+          long="format",
+          about="Output format: text, json or github",
+        ),
+      ])[:],
   )
   let plan = @argparse.Command(
     "plan",
@@ -69,42 +75,108 @@ fn build_command() -> @argparse.Command {
         about="Include complete request bodies with source code (requires --format json)",
       ),
     ],
-    options=diff_options("Output format: text or json"),
+    options=(diff_options() +
+      [
+        @argparse.OptionArg(
+          "format",
+          long="format",
+          about="Output format: text or json",
+        ),
+      ])[:],
   )
+  let capture = @argparse.Command(
+    "case",
+    about="Draft a case from a committed change and print the suite as JSON",
+    options=(diff_options() +
+      [
+        @argparse.OptionArg(
+          "id",
+          long="id",
+          required=true,
+          about="Unique name for this change",
+        ),
+        @argparse.OptionArg(
+          "label",
+          long="label",
+          action=Append,
+          about="Expected decision: RULE=violation, RULE=compliant or RULE=review (repeatable)",
+        ),
+        @argparse.OptionArg(
+          "from",
+          long="from",
+          about="Extend this cases file in the output, leaving the input untouched",
+        ),
+      ])[:],
+  )
+  let suite_options = [
+    @argparse.OptionArg(
+      "cases",
+      long="cases",
+      about="Case file (default .moongate.cases.json)",
+    ),
+    @argparse.OptionArg(
+      "config",
+      long="config",
+      about="Policy path (default .moongate.json)",
+    ),
+    @argparse.OptionArg(
+      "config-ref",
+      long="config-ref",
+      about="Read the candidate policy from this commit",
+    ),
+    @argparse.OptionArg(
+      "format",
+      long="format",
+      about="Output format: text or json",
+    ),
+  ]
   let replay = @argparse.Command(
     "replay",
-    about="Test policy scope on saved changes offline",
-    options=[
-      @argparse.OptionArg(
-        "cases",
-        long="cases",
-        about="Case file (default .moongate.cases.json)",
-      ),
-      @argparse.OptionArg(
-        "config",
-        long="config",
-        about="Policy path (default .moongate.json)",
-      ),
-      @argparse.OptionArg(
-        "config-ref",
-        long="config-ref",
-        about="Read the candidate policy from this commit",
-      ),
-      @argparse.OptionArg(
-        "against",
-        long="against",
-        about="Compare with the policy at this commit",
-      ),
-      @argparse.OptionArg(
-        "format",
-        long="format",
-        about="Output format: text or json",
+    about="Test evidence and recorded review decisions offline",
+    flags=[
+      @argparse.FlagArg(
+        "require-expectations",
+        long="require-expectations",
+        about="Require an explicit scope in every case even with --against",
       ),
     ],
+    options=(suite_options +
+      [
+        @argparse.OptionArg(
+          "against",
+          long="against",
+          about="Compare with the policy at this commit",
+        ),
+        @argparse.OptionArg(
+          "answers",
+          long="answers",
+          about="Recorded answers (default .moongate.answers.json)",
+        ),
+      ])[:],
   )
-  @argparse.Command("moongate", about="Semantic CI gatekeeper", version~, subcommands=[
-    validate, plan, replay, check,
-  ])
+  let record = @argparse.Command(
+    "record",
+    about="Preview requests offline or collect answers with an explicit cap",
+    options=(suite_options +
+      [
+        @argparse.OptionArg(
+          "reuse",
+          long="reuse",
+          about="Carry forward matching and historical answers from this file",
+        ),
+        @argparse.OptionArg(
+          "max-requests",
+          long="max-requests",
+          about="Allow up to N API calls and print the answers file as JSON",
+        ),
+      ])[:],
+  )
+  @argparse.Command(
+    "moongate",
+    about="Test review policies against committed changes",
+    version~,
+    subcommands=[replay, plan, capture, record, validate, check],
+  )
 }
 
 ///|
@@ -177,6 +249,8 @@ pub async fn run() -> Int {
     Some(("check", sub)) => run_diff(sub, offline=false)
     Some(("plan", sub)) => run_diff(sub, offline=true)
     Some(("replay", sub)) => run_replay(sub)
+    Some(("case", sub)) => run_case(sub)
+    Some(("record", sub)) => run_record(sub)
     Some((name, _)) => {
       emit_err("Unknown subcommand '\{@core.sanitize_line(name)}'.\n")
       2
@@ -223,6 +297,16 @@ let report_begin : String = "--- moongate report begin ---"
 let report_end : String = "--- moongate report end ---"
 
 ///|
+fn check_options(matches : @argparse.Matches) -> @runner.CheckOptions {
+  {
+    base: single(matches, "base", ""),
+    head: single(matches, "head", "HEAD"),
+    config_path: single(matches, "config", ".moongate.json"),
+    config_ref: optional(matches, "config-ref"),
+  }
+}
+
+///|
 async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
   let format = @core.parse_format(single(matches, "format", "text")) catch {
     err => {
@@ -230,12 +314,7 @@ async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
       return 2
     }
   }
-  let options : @runner.CheckOptions = {
-    base: single(matches, "base", ""),
-    head: single(matches, "head", "HEAD"),
-    config_path: single(matches, "config", ".moongate.json"),
-    config_ref: optional(matches, "config-ref"),
-  }
+  let options = check_options(matches)
   if options.base.is_empty() {
     emit_err("--base is required.\n")
     return 2
@@ -283,16 +362,88 @@ async fn run_replay(matches : @argparse.Matches) -> Int {
     emit_err("replay supports only text and json output.\n")
     return 2
   }
-  let report = @runner.replay({
-    cases_path: single(matches, "cases", ".moongate.cases.json"),
-    config_path: single(matches, "config", ".moongate.json"),
-    config_ref: optional(matches, "config-ref"),
-    against: optional(matches, "against"),
-  })
+  let report = @runner.replay(
+    {
+      cases_path: single(matches, "cases", ".moongate.cases.json"),
+      config_path: single(matches, "config", ".moongate.json"),
+      config_ref: optional(matches, "config-ref"),
+      against: optional(matches, "against"),
+    },
+    answers_path?=optional(matches, "answers"),
+    require_expectations=matches.flags.get("require-expectations") is Some(true),
+  )
   if format == "json" {
     emit_out(report.json.stringify() + "\n")
   } else {
     emit_out(report.text)
   }
   report.exit_code
+}
+
+///|
+async fn run_case(matches : @argparse.Matches) -> Int {
+  let text = @runner.make_case(
+    check_options(matches),
+    single(matches, "id", ""),
+    matches.values.get("label").unwrap_or([]),
+    optional(matches, "from"),
+  ) catch {
+    err => {
+      emit_err(@core.safe_message(err) + "\n")
+      return 2
+    }
+  }
+  emit_artifact(text)
+}
+
+///|
+async fn run_record(matches : @argparse.Matches) -> Int {
+  let format = single(matches, "format", "text")
+  if format != "text" && format != "json" {
+    emit_err("record supports only text and json previews.\n")
+    return 2
+  }
+  let max_requests = match optional(matches, "max-requests") {
+    Some(value) => {
+      let number = @string.parse_int(value, base=10) catch { _ => -1 }
+      if number < 0 || !value.iter().all(fn(c) { c >= '0' && c <= '9' }) {
+        emit_err("--max-requests must be a nonnegative integer.\n")
+        return 2
+      }
+      Some(number)
+    }
+    None => None
+  }
+  let report = @runner.record({
+    cases_path: single(matches, "cases", ".moongate.cases.json"),
+    config_path: single(matches, "config", ".moongate.json"),
+    config_ref: optional(matches, "config-ref"),
+    reuse_path: optional(matches, "reuse"),
+    max_requests,
+    json_preview: format == "json",
+  }) catch {
+    err => {
+      emit_err(@core.safe_message(err) + "\n")
+      return 2
+    }
+  }
+  let code = emit_artifact(report.output)
+  if report.error is Some(message) {
+    emit_err(message + "\n")
+    return 2
+  }
+  code
+}
+
+///|
+async fn emit_artifact(text : String) -> Int {
+  if !text.is_empty() {
+    (@host.current().write_stdout)(text) catch {
+      _ => {
+        emit_err("Failed to write output.\n")
+        return 2
+      }
+    }
+  }
+  0
 }

@@ -43,7 +43,11 @@ pub fn decode_response(
       Some(value) => answers[id] = decode_choice_answer(value, id)
     }
   }
-  { model, answers }
+  let input_tokens = match usage.get("input_tokens") {
+    Some(Json::Number(n, ..)) => Some(n.to_int())
+    _ => None
+  }
+  { model, input_tokens, answers, }
 }
 
 ///|

@@ -11,6 +11,41 @@ pub(all) struct ReplayCase {
   base : String
   head : String
   expect : Map[String, Scope]?
+  outcomes : Map[String, Decision]
+}
+
+///|
+pub(all) struct CaseSuite {
+  cases : Array[ReplayCase]
+  runs : Int
+  advisory_only : Bool
+}
+
+///|
+pub fn CaseSuite::has_outcomes(self : CaseSuite) -> Bool {
+  self.cases.any(fn(entry) { !entry.outcomes.is_empty() })
+}
+
+///|
+pub fn parse_outcome(name : String) -> Decision raise {
+  match name {
+    "violation" => DecideViolation
+    "compliant" => DecideCompliant
+    "review" => DecideReview
+    _ =>
+      raise GateError(
+        "Unknown outcome '\{sanitize_line(name)}'. Expected violation, compliant or review.",
+      )
+  }
+}
+
+///|
+pub fn Decision::label(self : Decision) -> String {
+  match self {
+    DecideViolation => "violation"
+    DecideCompliant => "compliant"
+    DecideReview => "review"
+  }
 }
 
 ///|
@@ -20,10 +55,34 @@ pub fn parse_cases(
   text : String,
   comparison~ : Bool,
 ) -> Array[ReplayCase] raise {
+  parse_suite(text, comparison~).cases
+}
+
+///|
+pub fn parse_suite(text : String, comparison~ : Bool) -> CaseSuite raise {
   let root = expect_object(parse_strict(text, "cases file"), "cases file")
-  reject_unknown(root, ["version", "cases"], "cases file")
+  reject_unknown(
+    root,
+    ["$schema", "version", "cases", "runs", "advisory_only"],
+    "cases file",
+  )
+  if root.get("$schema") is Some(schema) {
+    expect_string(schema, "cases file $schema") |> ignore
+  }
   if expect_int(field(root, "version", "cases file"), "version") != 1 {
     raise GateError("Expected cases file version 1.")
+  }
+  let runs = match root.get("runs") {
+    None => 1
+    Some(value) => expect_int(value, "runs")
+  }
+  if runs < 1 {
+    raise GateError("Cases file 'runs' must be a positive integer.")
+  }
+  let advisory_only = match root.get("advisory_only") {
+    None | Some(Json::False) => false
+    Some(Json::True) => true
+    _ => raise GateError("Cases file 'advisory_only' must be a boolean.")
   }
   let cases = expect_array(field(root, "cases", "cases file"), "cases")
   if cases.is_empty() {
@@ -50,13 +109,14 @@ pub fn parse_cases(
       }
       name
     }
+    let outcomes : Map[String, Decision] = Map([])
     let expect = match obj.get("expect") {
       None =>
         if comparison {
           None
         } else {
           raise GateError(
-            "\{what} needs 'expect' unless comparing with --against.",
+            "\{what} needs 'expect'. Use an empty object to assert that no rule should match.",
           )
         }
       Some(value) => {
@@ -65,7 +125,14 @@ pub fn parse_cases(
           validate_rule_id(rule)
           let ctx = "\{what} expectation for '\{rule}'"
           let scope = expect_object(expected, ctx)
-          reject_unknown(scope, ["paths", "context"], ctx)
+          reject_unknown(scope, ["paths", "context", "outcome"], ctx)
+          if scope.get("outcome") is Some(value) {
+            outcomes[rule] = parse_outcome(
+              expect_string(value, "\{ctx} outcome"),
+            ) catch {
+              err => raise GateError("\{ctx}: \{safe_message(err)}")
+            }
+          }
           let paths = scope_paths(field(scope, "paths", ctx), ctx)
           if paths.is_empty() {
             raise GateError("\{ctx} must have at least one changed path.")
@@ -79,9 +146,15 @@ pub fn parse_cases(
         Some(scopes)
       }
     }
-    out.push({ id, base: ref_name("base"), head: ref_name("head"), expect, })
+    out.push({
+      id,
+      base: ref_name("base"),
+      head: ref_name("head"),
+      expect,
+      outcomes,
+    })
   }
-  out
+  { cases: out, runs, advisory_only, }
 }
 
 ///|
