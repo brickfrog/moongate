@@ -82,3 +82,29 @@ panel offline with `python3 -B trial/score.py /tmp/panel` after placing the run'
 observations.jsonl alongside its cases.json. Unlike the service charges, the
 per-arm token totals count one request per applicable case to simulate production
 when two cases happen to share the same body.
+
+## Offline adjudication check
+
+`python3 -B trial/verify_replay.py history /tmp/panel` regenerates every plan and
+feeds each recorded Moongate response to the shipped JavaScript check command.
+It uses a placeholder key and a loopback origin. A fetch stub refuses a request
+unless the SHA-256 of the actual wire body matches the saved measurement. Use
+`paired` for either model version or `followup` for the final stage. The compact
+context variant is an experimental transform outside the product. The Git arms
+and that transform are scored separately, never passed off as production checks.
+
+## Result
+
+On the first round, the released evidence format found 10 of 20 issues on the
+paired panel. The identical-information Git comparator found 12 and the
+single-snapshot version found 11. Both simple comparators passed one broken
+change. Moongate passed none, at the cost of more reviews. With Jev 1.14 all
+three found 10, and all passed at least one broken change. The proposed benefit
+of structured evidence did not meet the predeclared bar. All 40 bare-diff
+examples were sent to review, as expected with their deciding fact absent.
+
+At the new scope the original question interrupted six of 11 historical changes.
+The candidate interrupted zero and caught all four simulated authoring changes
+in every round. Plain Git with the same question matched it. The ambiguous
+helper and one clean control still went to review. This is evidence for testing
+policy changes, with no demonstrated detection advantage specific to Moongate.
