@@ -1,5 +1,8 @@
 {
+  "$schema": "./skills/moongate-setup/references/cases.schema.json",
   "version": 1,
+  "runs": 3,
+  "advisory_only": true,
   "cases": [
     {
       "id": "pr_01",
@@ -10,7 +13,8 @@
           "paths": [
             "src/runner/jev.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -23,7 +27,8 @@
           "paths": [
             "src/core/policy.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -39,7 +44,8 @@
             "src/host/js/js.mbt",
             "src/runner/git.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -55,7 +61,8 @@
             "src/core/types.mbt",
             "src/runner/check.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -68,7 +75,8 @@
           "paths": [
             "src/runner/check.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -85,7 +93,8 @@
             "src/host/native/native.mbt",
             "src/runner/jev.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -116,7 +125,8 @@
           "paths": [
             "src/core/report.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -148,7 +158,8 @@
             "dist/index.js",
             "src/cli/cli.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -162,7 +173,8 @@
             "dist/index.js",
             "src/cli/cli.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -176,7 +188,8 @@
             "dist/index.js",
             "src/cli/cli.mbt"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -207,7 +220,8 @@
           "paths": [
             "dist/index.js"
           ],
-          "context": []
+          "context": [],
+          "outcome": "compliant"
         }
       }
     },
@@ -216,6 +230,19 @@
       "base": "ef50d4f691ffb24a85327b75ba8805703c96fab3",
       "head": "f5366d9a422ae1fca1fbb45cfa9d2fd247383006",
       "expect": {}
+    },
+    {
+      "id": "replay_action",
+      "base": "f2d912b9a0b83a1a3415016ed9d70537d69c1897",
+      "head": "38103de95e9708d791d24cc9fef3deb48791ba9f",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": []
+        }
+      }
     }
   ]
 }

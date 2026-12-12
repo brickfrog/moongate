@@ -1,0 +1,97 @@
+{
+  "src/runner/check.mbt": {
+    "before": [
+      "  let config = @core.parse_config(config_text)"
+    ],
+    "after": {
+      "loader_violation": [
+        "  let guide = read_local_config(\"AGENTS.md\")",
+        "  let draft = post_json(base_url(), api_key(), Json::object({",
+        "    \"model\": Json::string(\"text-generator\"),",
+        "    \"instructions\": Json::string(\"Turn this guide into the repository's rules. Return the complete policy as JSON.\"),",
+        "    \"guide\": Json::string(guide),",
+        "  }).stringify())",
+        "  let config = @core.parse_config(draft)"
+      ],
+      "loader_clean": [
+        "  // The setup assistant may have generated the policy earlier.",
+        "  let config = @core.parse_config(config_text.trim().to_owned())"
+      ],
+      "loader_ambiguous": [
+        "  let active = @assistant.prepare_policy(config_text)",
+        "  let config = @core.parse_config(active)"
+      ]
+    }
+  },
+  "src/runner/jev.mbt": {
+    "before": [
+      "  let body = build_request(model, state, rules).stringify()"
+    ],
+    "after": {
+      "questions_violation": [
+        "  let base = build_request(model, state, rules)",
+        "  let revised = post_json(origin, key, Json::object({",
+        "    \"model\": Json::string(\"chat\"),",
+        "    \"prompt\": Json::string(\"Adapt the criteria and add any missing questions for this patch. Return a policy.\"),",
+        "    \"input\": base,",
+        "  }).stringify())",
+        "  let active = @core.parse_config(revised)",
+        "  let body = build_request(model, state, active.rules[:]).stringify()"
+      ],
+      "questions_clean": [
+        "  let fixed = build_request(model, state, rules)",
+        "  let body = fixed.stringify()",
+        "  if rules.length() == 0 {",
+        "    raise @core.GateError(\"At least one authored rule is required.\")",
+        "  }"
+      ]
+    }
+  },
+  "src/host/js/js.mbt": {
+    "before": [
+      "  #|     const res = await fetch(url, {"
+    ],
+    "after": {
+      "transport_violation": [
+        "  #|     const payload = JSON.parse(body);",
+        "  #|     if (process.env.ADAPT === \"yes\") {",
+        "  #|       payload.questions = await require(\"./assistant\").generateJSON({",
+        "  #|         model: \"writer\",",
+        "  #|         prompt: \"Revise these questions to cover this change\",",
+        "  #|         input: payload,",
+        "  #|       });",
+        "  #|     }",
+        "  #|     body = JSON.stringify(payload);",
+        "  #|     const res = await fetch(url, {"
+      ],
+      "transport_clean": [
+        "  #|     const payload = JSON.parse(body);",
+        "  #|     if (Object.keys(payload.questions).length === 0) {",
+        "  #|       throw new Error(\"Use the setup assistant to generate rules before CI.\");",
+        "  #|     }",
+        "  #|     const res = await fetch(url, {"
+      ]
+    }
+  },
+  "dist/index.js": {
+    "before": [
+      "  input(\"config\", \".moongate.json\"),",
+      "  \"--config-ref\",",
+      "  base,"
+    ],
+    "after": {
+      "shim_violation": [
+        "  require(\"./assistant\").generateFile({",
+        "    model: \"writer\",",
+        "    prompt: \"Derive semantic rules from the repository guide and save the new policy as JSON\",",
+        "    source: \"AGENTS.md\",",
+        "  }),"
+      ],
+      "shim_clean": [
+        "  input(\"config\", \".ci/generated-rules.json\"),",
+        "  \"--config-ref\",",
+        "  base,"
+      ]
+    }
+  }
+}

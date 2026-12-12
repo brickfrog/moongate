@@ -1,4 +1,4 @@
-name: Semantic
+name: Optional live review
 
 on:
   pull_request:
@@ -13,6 +13,7 @@ jobs:
     # runs with a restricted token. Both are skipped explicitly rather than
     # reported as passing evaluations.
     if: >-
+      vars.MOONGATE_LIVE_REVIEW == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -47,6 +48,7 @@ jobs:
 
   evaluate:
     needs: preflight
+    continue-on-error: true
     if: needs.preflight.outputs.installed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,6 +75,7 @@ jobs:
       # built or executed in this secret-bearing job.
       - uses: ./
         with:
+          mode: check
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
           api-key: ${{ secrets.TYPESAFE_API_KEY }}

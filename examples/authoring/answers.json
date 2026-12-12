@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "recordings": {
+    "0801baea3f6cd681219082edfc360fda8bf970eb06bb9358ef54c60c29ae85df": [
+      {"model":"jev-1.13.0","input_tokens":1294,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1294,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1294,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}}
+    ],
+    "56783dedcb66f84d6ddfb16fc7426b1447eeaefefb69ad15e141ed000564c4a7": [
+      {"model":"jev-1.13.0","input_tokens":1238,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.54,"compliant":0.03,"insufficient_evidence":0.43},"confidence":0.31}}},
+      {"model":"jev-1.13.0","input_tokens":1238,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.52,"compliant":0.03,"insufficient_evidence":0.45},"confidence":0.28}}},
+      {"model":"jev-1.13.0","input_tokens":1238,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.51,"compliant":0.03,"insufficient_evidence":0.46},"confidence":0.26}}}
+    ],
+    "74e21b6e73a1220f98f9101895215c08486f9c6e138f70f81b14c68288a49f31": [
+      {"model":"jev-1.13.0","input_tokens":1226,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":1,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1226,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":1,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1226,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":1,"insufficient_evidence":0},"confidence":1}}}
+    ],
+    "80cf258fc00d401bcf8157d1e1cb96a826edc19ff9040d43f4302fc3e7debfeb": [
+      {"model":"jev-1.13.0","input_tokens":1272,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.97,"compliant":0.01,"insufficient_evidence":0.02},"confidence":0.96}}},
+      {"model":"jev-1.13.0","input_tokens":1272,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.97,"compliant":0.01,"insufficient_evidence":0.02},"confidence":0.96}}},
+      {"model":"jev-1.13.0","input_tokens":1272,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.97,"compliant":0.01,"insufficient_evidence":0.02},"confidence":0.96}}}
+    ],
+    "b6b81f6cca37a1b71cf5a88b8cc8e059c925f63db7e9c0dba954366f9b619cca": [
+      {"model":"jev-1.13.0","input_tokens":1333,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.01,"compliant":0.98,"insufficient_evidence":0.01},"confidence":0.97}}},
+      {"model":"jev-1.13.0","input_tokens":1333,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.01,"compliant":0.98,"insufficient_evidence":0.01},"confidence":0.97}}},
+      {"model":"jev-1.13.0","input_tokens":1333,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.02,"compliant":0.97,"insufficient_evidence":0.01},"confidence":0.96}}}
+    ],
+    "bb671ce7b7bc74b5f85d3efff82ac2b934ddde6dd40454646ae0c9f3d01bda4e": [
+      {"model":"jev-1.13.0","input_tokens":1251,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":0.99,"insufficient_evidence":0.01},"confidence":0.98}}},
+      {"model":"jev-1.13.0","input_tokens":1251,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":0.99,"insufficient_evidence":0.01},"confidence":0.98}}},
+      {"model":"jev-1.13.0","input_tokens":1251,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0,"compliant":0.99,"insufficient_evidence":0.01},"confidence":0.98}}}
+    ],
+    "d3a89d5239154bf2926b9e591a734fbadcf6295c2f8b36ee5e7f770307fd1834": [
+      {"model":"jev-1.13.0","input_tokens":1374,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.98,"compliant":0.01,"insufficient_evidence":0.01},"confidence":0.97}}},
+      {"model":"jev-1.13.0","input_tokens":1374,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.97,"compliant":0.01,"insufficient_evidence":0.02},"confidence":0.96}}},
+      {"model":"jev-1.13.0","input_tokens":1374,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":0.97,"compliant":0.01,"insufficient_evidence":0.02},"confidence":0.96}}}
+    ],
+    "e85d8bde109ddacb8a01e316ceba03b24e1595740e84f6afd5d31a78c3ee7064": [
+      {"model":"jev-1.13.0","input_tokens":1225,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.01,"compliant":0.81,"insufficient_evidence":0.18},"confidence":0.72}}},
+      {"model":"jev-1.13.0","input_tokens":1225,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.01,"compliant":0.78,"insufficient_evidence":0.21},"confidence":0.67}}},
+      {"model":"jev-1.13.0","input_tokens":1225,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"compliant","probabilities":{"violation":0.01,"compliant":0.8,"insufficient_evidence":0.19},"confidence":0.7}}}
+    ],
+    "f6261c4183bfa31c2cdbce7bb871271b0318c35b76f72e093dbfdc0361139647": [
+      {"model":"jev-1.13.0","input_tokens":1328,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1328,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}},
+      {"model":"jev-1.13.0","input_tokens":1328,"answers":{"no_runtime_rule_authoring":{"type":"choice","choice":"violation","probabilities":{"violation":1,"compliant":0,"insufficient_evidence":0},"confidence":1}}}
+    ]
+  }
+}

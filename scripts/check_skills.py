@@ -1,15 +1,31 @@
 #!/usr/bin/env python3
-"""Fail if a skill's YAML frontmatter does not load.
+"""Validate skill frontmatter and the schemas used by the setup skill.
 
 An unquoted description containing ": " parses as a mapping and the loader
 rejects the whole file. That error surfaces when someone installs the skill,
 not when we write it, so it is checked here.
 """
 
+import json
 import pathlib
 import sys
 
+import jsonschema
 import yaml
+
+
+def check_schemas() -> None:
+    refs = pathlib.Path("skills/moongate-setup/references")
+    for schema_name, root_file, example_file in [
+        ("moongate", ".moongate.json", "policy.json"),
+        ("cases", ".moongate.cases.json", "cases.json"),
+        ("answers", ".moongate.answers.json", "answers.json"),
+    ]:
+        schema = json.loads((refs / f"{schema_name}.schema.json").read_text())
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = jsonschema.Draft202012Validator(schema)
+        for path in [pathlib.Path(root_file), *pathlib.Path("examples").glob(f"*/{example_file}")]:
+            validator.validate(json.loads(path.read_text()))
 
 
 def main() -> int:
@@ -38,7 +54,8 @@ def main() -> int:
                 problems.append(f"{path}: missing or empty {key}")
     for problem in problems:
         print(problem)
-    print(f"checked {len(skills)} skill(s)")
+    check_schemas()
+    print(f"checked {len(skills)} skill(s) and the policy, case and answer schemas")
     return 1 if problems else 0
 
 

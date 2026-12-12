@@ -1,0 +1,36 @@
+{
+  "$schema": "../../skills/moongate-setup/references/cases.schema.json",
+  "version": 1,
+  "runs": 3,
+  "advisory_only": true,
+  "cases": [
+    {
+      "id": "introduced",
+      "base": "b005fd5e61c218ce9264273b30efe6ef804f6001",
+      "head": "1562efaee4e244e58e9a54caf395aeb204f6bd9a",
+      "expect": {
+        "drain_output": {
+          "paths": [
+            "src/host/js/js.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "fixed",
+      "base": "8c8a94fc38ffcec2291ac0c1331c071e51dd18a2",
+      "head": "08a95c95ef41fd5d05d1141ad99d36b73629ab5d",
+      "expect": {
+        "drain_output": {
+          "paths": [
+            "src/host/js/js.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    }
+  ]
+}

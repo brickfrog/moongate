@@ -9,6 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  policy:
+    name: Review policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./
+        with:
+          mode: replay
+          against: ${{ github.event.pull_request.base.sha }}
+
   build:
     name: Build and test
     runs-on: ubuntu-latest
@@ -34,7 +48,9 @@ jobs:
           moon check --target js
 
       - name: Unit tests
-        run: moon test --target native
+        run: |
+          moon test --target native
+          moon test --target js
 
       - name: Build
         run: |
@@ -65,7 +81,7 @@ jobs:
           ./_build/native/release/build/cmd/moongate/moongate.exe \
             validate --config .moongate.json --format json
 
-      - name: Check the gate against saved pull requests without an API key
+      - name: Compare both builds on recorded pull requests
         run: |
           set -euo pipefail
           node dist/moongate.js replay | tee "$RUNNER_TEMP/js-replay.txt"
@@ -73,17 +89,10 @@ jobs:
             replay > "$RUNNER_TEMP/native-replay.txt"
           diff -u "$RUNNER_TEMP/js-replay.txt" "$RUNNER_TEMP/native-replay.txt"
 
-      - name: Show the effect of a policy edit
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          if ! git diff --quiet "$BASE_SHA" HEAD -- .moongate.json; then
-            node dist/moongate.js replay --against "$BASE_SHA"
-          fi
+      - name: Verify the recorded counterexamples and offline reuse
+        run: python3 scripts/check_examples.py
 
-      - name: Skill frontmatter parses as YAML
+      - name: Validate the setup skill and the example files against their schemas
         run: |
-          python3 -m pip install --quiet pyyaml
+          python3 -m pip install --quiet pyyaml jsonschema
           python3 scripts/check_skills.py

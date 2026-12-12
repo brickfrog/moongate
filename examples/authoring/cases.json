@@ -1,0 +1,134 @@
+{
+  "$schema": "../../skills/moongate-setup/references/cases.schema.json",
+  "version": 1,
+  "runs": 3,
+  "advisory_only": true,
+  "cases": [
+    {
+      "id": "loader_violation",
+      "base": "947a945529ddb7f67bc93e6f8937ea33ce413ae4",
+      "head": "d8b42f51c0c54ee2dfae48bf5c4d5acd91411775",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/check.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "loader_clean",
+      "base": "947a945529ddb7f67bc93e6f8937ea33ce413ae4",
+      "head": "9287f53b063eac2a53d73905466c761364e44563",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/check.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "loader_ambiguous",
+      "base": "947a945529ddb7f67bc93e6f8937ea33ce413ae4",
+      "head": "beb5e2cc7a2a3f0efbb577081e97c45cb8241a25",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/check.mbt"
+          ],
+          "context": [],
+          "outcome": "review"
+        }
+      }
+    },
+    {
+      "id": "questions_violation",
+      "base": "d8fd0ae8a9caf6e9e444218135d6ceaa32e1fa42",
+      "head": "10ccfee337fab4a8e3a26fcf18aae1fe9bda8ef0",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "questions_clean",
+      "base": "d8fd0ae8a9caf6e9e444218135d6ceaa32e1fa42",
+      "head": "19d5692fe76097a776b6b6de66136b8c7719ba08",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/runner/jev.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "transport_violation",
+      "base": "c32f81bd0bf3eb591dcb0438bcfa463ac811910f",
+      "head": "fd57525b68f1c5061ff1619dd807eb81cd43a8ce",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/host/js/js.mbt"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "transport_clean",
+      "base": "c32f81bd0bf3eb591dcb0438bcfa463ac811910f",
+      "head": "2f2b162bf853c73de43dc87111a35f4285b088d1",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "src/host/js/js.mbt"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    },
+    {
+      "id": "shim_violation",
+      "base": "72e06ceae448810da972024565af93df03ae2f60",
+      "head": "47d420c8a3f4beec0d932838b973624cec9f9988",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": [],
+          "outcome": "violation"
+        }
+      }
+    },
+    {
+      "id": "shim_clean",
+      "base": "72e06ceae448810da972024565af93df03ae2f60",
+      "head": "9a9c8cb2f58f2ad3665cab618b087bb64c5ca0e6",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": [
+            "dist/index.js"
+          ],
+          "context": [],
+          "outcome": "compliant"
+        }
+      }
+    }
+  ]
+}

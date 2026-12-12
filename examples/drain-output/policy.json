@@ -1,0 +1,31 @@
+{
+  "$schema": "../../skills/moongate-setup/references/moongate.schema.json",
+  "version": 1,
+  "model": "jev-1.13.0",
+  "rules": [
+    {
+      "id": "drain_output",
+      "source": "Repository review",
+      "severity": "advisory",
+      "globs": [
+        "src/host/js/js.mbt"
+      ],
+      "exclude": [],
+      "context": [],
+      "thresholds": {
+        "min_probability": 0.9,
+        "min_confidence": 0.8
+      },
+      "question": {
+        "type": "choice",
+        "instructions": "Does the Node exit path allow output to a pipe to finish draining?",
+        "criteria": {
+          "violation": "The exit path forces termination, risking truncated output even if an exit status is set.",
+          "compliant": "The exit path sets a status and lets the runtime finish outstanding writes.",
+          "insufficient_evidence": "The supplied evidence does not settle this question."
+        }
+      },
+      "message": "Review this change."
+    }
+  ]
+}

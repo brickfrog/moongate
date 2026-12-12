@@ -8,7 +8,7 @@
       "source": "DESIGN.md: separate setup assistant from runner",
       "severity": "advisory",
       "globs": ["src/**/*.mbt", "dist/index.js"],
-      "exclude": ["src/cmd/itest/**", "src/**/*_test.mbt"],
+      "exclude": ["src/cmd/itest/**", "src/**/*_test.mbt", "src/**/*_wbtest.mbt"],
       "context": [],
       "thresholds": { "min_probability": 0.90, "min_confidence": 0.80 },
       "question": {
