@@ -110,7 +110,9 @@ pub fn base_url() -> String raise {
         )
       }
     _ =>
-      raise @core.GateError("TYPESAFE_BASE_URL '\{show}' must use https or http.")
+      raise @core.GateError(
+        "TYPESAFE_BASE_URL '\{show}' must use https or http.",
+      )
   }
   scheme + "://" + authority
 }
@@ -180,8 +182,32 @@ pub fn build_request(
 }
 
 ///|
+fn Batch::make(
+  model : String,
+  state : Json,
+  rules : ArrayView[@core.Rule],
+) -> Batch {
+  let body = build_request(model, state, rules).stringify()
+  let ids = []
+  for rule in rules {
+    ids.push(rule.id)
+  }
+  { ids, body, bytes: @utf8.encode(body).length(), }
+}
+
+///|
+/// Evaluate a single batch supplied by a library caller.
+pub async fn evaluate(
+  model : String,
+  state : Json,
+  rules : ArrayView[@core.Rule],
+) -> @core.JevResponse {
+  evaluate_batch(model, Batch::make(model, state, rules))
+}
+
+///|
 /// The plan owns the exact serialized body, including question order.
-async fn evaluate_batch(model : String, batch : Batch) -> @core.JevResponse raise {
+async fn evaluate_batch(model : String, batch : Batch) -> @core.JevResponse {
   let key = api_key()
   let origin = base_url()
   if batch.bytes > max_request_bytes {
@@ -203,7 +229,7 @@ async fn evaluate_batch(model : String, batch : Batch) -> @core.JevResponse rais
 
 ///|
 /// Sends one request through the host and returns the response text.
-async fn post_json(origin : String, key : String, body : String) -> String raise {
+async fn post_json(origin : String, key : String, body : String) -> String {
   let headers = [
     ("content-type", "application/json"),
     ("accept", "application/json"),
@@ -212,14 +238,9 @@ async fn post_json(origin : String, key : String, body : String) -> String raise
     // some HTTP/1.1 endpoints reject outright.
     ("content-length", @utf8.encode(body).length().to_string()),
   ]
-  let response = try (@host.current().post_json)(
-      origin,
-      endpoint_path,
-      headers,
-      body,
-      http_timeout_ms,
-      max_response_bytes,
-    ) catch {
+  let response = (@host.current().post_json)(
+    origin, endpoint_path, headers, body, http_timeout_ms, max_response_bytes,
+  ) catch {
     err => raise @core.GateError(@core.sanitize_line(err.to_string()))
   }
   if response.status != 200 {
@@ -232,7 +253,7 @@ async fn post_json(origin : String, key : String, body : String) -> String raise
       "Evaluation API returned HTTP \{response.status}\{request_id}.",
     )
   }
-  try @utf8.decode(response.body[:]) catch {
+  @utf8.decode(response.body[:]) catch {
     _ => raise @core.GateError("Evaluation response is not valid UTF-8.")
   }
 }

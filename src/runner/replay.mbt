@@ -1,0 +1,302 @@
+///|
+/// A replay uses one or two fixed policies across a list of committed changes.
+/// Only scope metadata survives the comparison of each pair of plans.
+pub(all) struct ReplayOptions {
+  cases_path : String
+  config_path : String
+  config_ref : String?
+  against : String?
+}
+
+///|
+pub(all) struct ReplayReport {
+  text : String
+  json : Json
+  exit_code : Int
+}
+
+///|
+priv struct Snapshot {
+  scope : Map[String, @core.Scope]
+  requests : Int
+  bytes : Int
+  errors : Array[String]
+} derive(ToJson)
+
+///|
+fn Plan::snapshot(self : Plan) -> Snapshot {
+  let scope : Map[String, @core.Scope] = Map([])
+  let errors = self.errors.copy()
+  for item in self.items {
+    match item.route {
+      Skip => ()
+      Unavailable(reason) => errors.push("\{item.rule.id}: \{reason}")
+      Ready(_) => {
+        let paths = item.paths.copy()
+        paths.sort()
+        let context = item.rule.context.copy()
+        context.sort()
+        scope[item.rule.id] = { paths, context, }
+      }
+    }
+  }
+  let mut bytes = 0
+  for batch in self.batches {
+    bytes += batch.bytes
+  }
+  { scope, requests: self.batches.length(), bytes, errors, }
+}
+
+///|
+/// Compare literal filenames, not globs. Report newly sent and missing paths
+/// separately, including a patch path that becomes full-file context.
+fn scope_diff(
+  before : Map[String, @core.Scope],
+  after : Map[String, @core.Scope],
+) -> Array[String] {
+  let lines : Array[String] = []
+  let removed = fn(
+    left : Map[String, @core.Scope],
+    right : Map[String, @core.Scope],
+    sign : String,
+  ) {
+    for id, scope in left {
+      let other = right.get(id).unwrap_or({ paths: [], context: [], })
+      let diff = fn(key : String, old : Array[String], new : Array[String]) {
+        // Both sides are sorted. Preserve multiplicity for repeated context.
+        let mut i = 0
+        for path in old {
+          while i < new.length() && new[i] < path {
+            i += 1
+          }
+          if i < new.length() && new[i] == path {
+            i += 1
+          } else {
+            lines.push("\{sign} \{id} \{key} \{@core.sanitize_line(path)}")
+          }
+        }
+      }
+      diff("patch", scope.paths, other.paths)
+      diff("context", scope.context, other.context)
+    }
+  }
+  removed(before, after, "-")
+  removed(after, before, "+")
+  lines
+}
+
+///|
+fn same_requests(a : Plan, b : Plan) -> Bool {
+  if a.batches.length() != b.batches.length() {
+    return false
+  }
+  for i, batch in a.batches {
+    if batch.body != b.batches[i].body {
+      return false
+    }
+  }
+  true
+}
+
+///|
+priv struct Totals {
+  mut applicable : Int
+  mut requests : Int
+  mut bytes : Int64
+  mut incomplete : Int
+}
+
+///|
+fn Totals::new() -> Totals {
+  { applicable: 0, requests: 0, bytes: 0L, incomplete: 0, }
+}
+
+///|
+fn Totals::add(self : Totals, value : Snapshot) -> Unit {
+  if value.requests > 0 {
+    self.applicable += 1
+  }
+  if !value.errors.is_empty() {
+    self.incomplete += 1
+  }
+  self.requests += value.requests
+  self.bytes += value.bytes.to_int64()
+}
+
+///|
+fn Totals::json(self : Totals) -> Json {
+  Json::object({
+    "applicable": self.applicable.to_json(),
+    "requests": self.requests.to_json(),
+    "bytes": self.bytes.to_double().to_json(),
+    "incomplete": self.incomplete.to_json(),
+  })
+}
+
+///|
+fn Totals::describe(self : Totals) -> String {
+  "\{self.applicable} matched, \{self.requests} requests, \{self.bytes} bytes, \{self.incomplete} incomplete"
+}
+
+///|
+pub async fn replay(options : ReplayOptions) -> ReplayReport {
+  run_replay(options) catch {
+    err => {
+      let error = @core.safe_message(err)
+      {
+        text: "ERROR: \{error}\n",
+        json: Json::object({
+          "kind": "replay",
+          "schema_version": 1,
+          "exit_code": 2,
+          "errors": [error].to_json(),
+        }),
+        exit_code: 2,
+      }
+    }
+  }
+}
+
+///|
+async fn run_replay(options : ReplayOptions) -> ReplayReport {
+  assert_repo_root()
+  let cases = @core.parse_cases(
+    read_local_text(options.cases_path, "Cases file"),
+    comparison=options.against is Some(_),
+  )
+  let config_ref = match options.config_ref {
+    Some(name) => Some(resolve_commit(name, "config ref"))
+    None => None
+  }
+  let policy = @core.parse_config(
+    match config_ref {
+      Some(oid) => config_from_commit(oid, options.config_path)
+      None => read_local_config(options.config_path)
+    },
+  )
+  let against = match options.against {
+    Some(name) => Some(resolve_commit(name, "comparison ref"))
+    None => None
+  }
+  let prior = match against {
+    Some(oid) =>
+      Some(@core.parse_config(config_from_commit(oid, options.config_path)))
+    None => None
+  }
+  let rows : Array[Json] = []
+  let out = StringBuilder()
+  let total = Totals::new()
+  let old = Totals::new()
+  let mut asserted = 0
+  let mut mismatches = 0
+  let mut changed = 0
+  if prior is Some(previous) {
+    out.write_string(
+      "Comparing \{@core.sanitize_line(previous.model)} with \{@core.sanitize_line(policy.model)}\n",
+    )
+  }
+  for entry in cases {
+    let (base, head, mb, records) = try {
+      let base = resolve_commit(entry.base, "base")
+      let head = resolve_commit(entry.head, "head")
+      let mb = merge_base(base, head)
+      (base, head, mb, raw_changes(mb, head))
+    } catch {
+      err =>
+        raise @core.GateError("Case '\{entry.id}': \{@core.safe_message(err)}")
+    }
+    let prepared = Plan::new()
+    prepared.select(policy, base, head, mb, records)
+    let current = prepared.snapshot()
+    total.add(current)
+    let issues = match entry.expect {
+      None => []
+      Some(expected) => {
+        asserted += 1
+        scope_diff(expected, current.scope)
+      }
+    }
+    if !issues.is_empty() {
+      mismatches += 1
+    }
+    let row : Map[String, Json] = {
+      "id": entry.id.to_json(),
+      "base": base.to_json(),
+      "head": head.to_json(),
+      "merge_base": mb.to_json(),
+      "current": ToJson::to_json(current),
+      "asserted": (entry.expect is Some(_)).to_json(),
+      "mismatches": issues.to_json(),
+    }
+    out.write_string(
+      "case \{entry.id}: \{current.requests} requests, \{current.bytes} bytes",
+    )
+    if prior is Some(previous) {
+      let before = Plan::new()
+      before.select(previous, base, head, mb, records)
+      let baseline = before.snapshot()
+      old.add(baseline)
+      let changes = scope_diff(baseline.scope, current.scope)
+      let different = !same_requests(before, prepared)
+      row["previous"] = ToJson::to_json(baseline)
+      row["scope_changes"] = changes.to_json()
+      row["requests_changed"] = different.to_json()
+      if different {
+        changed += 1
+        out.write_string(
+          " (was \{baseline.requests} requests, \{baseline.bytes} bytes, request changed)",
+        )
+      }
+      for delta in changes {
+        out.write_string("\n  \{delta}")
+      }
+      for error in baseline.errors {
+        out.write_string("\n  previous error: \{error}")
+      }
+    }
+    for issue in issues {
+      out.write_string("\n  mismatch: \{issue}")
+    }
+    for error in current.errors {
+      out.write_string("\n  error: \{error}")
+    }
+    out.write_string("\n")
+    rows.push(Json::object(row))
+  }
+  let exit_code = if total.incomplete > 0 {
+    2
+  } else if mismatches > 0 {
+    1
+  } else {
+    0
+  }
+  let json : Map[String, Json] = {
+    "schema_version": 1,
+    "kind": "replay",
+    "cases": Json::array(rows),
+    "config_ref": json_ref(config_ref),
+    "model": policy.model.to_json(),
+    "current": total.json(),
+    "asserted": asserted.to_json(),
+    "mismatches": mismatches.to_json(),
+    "exit_code": exit_code.to_json(),
+    "errors": Json::array([]),
+  }
+  if prior is Some(previous) {
+    json["against"] = json_ref(against)
+    json["previous_model"] = previous.model.to_json()
+    json["previous"] = old.json()
+    json["policy_changed"] = (previous != policy).to_json()
+    json["changed_cases"] = changed.to_json()
+    out.write_string("Previous: \{old.describe()}\n")
+    out.write_string("Changed requests in \{changed} cases.\n")
+    if previous != policy && changed == 0 {
+      out.write_string("Policy changed without changing any sampled request.\n")
+    }
+  }
+  out.write_string("Current: \{total.describe()}\n")
+  out.write_string(
+    "\{cases.length()} cases, \{asserted} asserted, \{mismatches} mismatched. No API calls.\n",
+  )
+  { text: out.to_string(), json: Json::object(json), exit_code, }
+}

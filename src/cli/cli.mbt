@@ -10,7 +10,11 @@ fn diff_options(formats : String) -> ArrayView[@argparse.OptionArg] {
       about="Base ref or commit (required)",
       required=true,
     ),
-    @argparse.OptionArg("head", long="head", about="Head ref or commit (default HEAD)"),
+    @argparse.OptionArg(
+      "head",
+      long="head",
+      about="Head ref or commit (default HEAD)",
+    ),
     @argparse.OptionArg(
       "config",
       long="config",
@@ -21,11 +25,7 @@ fn diff_options(formats : String) -> ArrayView[@argparse.OptionArg] {
       long="config-ref",
       about="Read the configuration from this commit instead of the working tree",
     ),
-    @argparse.OptionArg(
-      "format",
-      long="format",
-      about=formats,
-    ),
+    @argparse.OptionArg("format", long="format", about=formats),
   ]
 }
 
@@ -71,18 +71,55 @@ fn build_command() -> @argparse.Command {
     ],
     options=diff_options("Output format: text or json"),
   )
-  @argparse.Command(
-    "moongate",
-    about="Semantic CI gatekeeper",
-    version=version,
-    subcommands=[validate, plan, check],
+  let replay = @argparse.Command(
+    "replay",
+    about="Test policy scope on saved changes offline",
+    options=[
+      @argparse.OptionArg(
+        "cases",
+        long="cases",
+        about="Case file (default .moongate.cases.json)",
+      ),
+      @argparse.OptionArg(
+        "config",
+        long="config",
+        about="Policy path (default .moongate.json)",
+      ),
+      @argparse.OptionArg(
+        "config-ref",
+        long="config-ref",
+        about="Read the candidate policy from this commit",
+      ),
+      @argparse.OptionArg(
+        "against",
+        long="against",
+        about="Compare with the policy at this commit",
+      ),
+      @argparse.OptionArg(
+        "format",
+        long="format",
+        about="Output format: text or json",
+      ),
+    ],
   )
+  @argparse.Command("moongate", about="Semantic CI gatekeeper", version~, subcommands=[
+    validate, plan, replay, check,
+  ])
 }
 
 ///|
-fn single(matches : @argparse.Matches, name : String, fallback : String) -> String {
+fn single(
+  matches : @argparse.Matches,
+  name : String,
+  fallback : String,
+) -> String {
   match matches.values.get(name) {
-    Some(values) => if values.is_empty() { fallback } else { values[values.length() - 1] }
+    Some(values) =>
+      if values.is_empty() {
+        fallback
+      } else {
+        values[values.length() - 1]
+      }
     None => fallback
   }
 }
@@ -90,7 +127,12 @@ fn single(matches : @argparse.Matches, name : String, fallback : String) -> Stri
 ///|
 fn optional(matches : @argparse.Matches, name : String) -> String? {
   match matches.values.get(name) {
-    Some(values) => if values.is_empty() { None } else { Some(values[values.length() - 1]) }
+    Some(values) =>
+      if values.is_empty() {
+        None
+      } else {
+        Some(values[values.length() - 1])
+      }
     None => None
   }
 }
@@ -117,12 +159,10 @@ async fn emit_err(text : String) -> Unit {
 /// Parses arguments and runs the requested command, returning the exit code.
 /// The executable's entry point installs a host backend and exits with it.
 pub async fn run() -> Int {
-  let argv = (@host.current().args)() catch {
-    _ => []
-  }
+  let argv = (@host.current().args)() catch { _ => [] }
   let args = if argv.length() > 1 { argv[1:].to_owned() } else { [] }
   let command = build_command()
-  let matches = try command.parse(argv=args[:]) catch {
+  let matches = command.parse(argv=args[:]) catch {
     err => {
       emit_err(@core.sanitize_block(err.to_string()) + "\n")
       return 2
@@ -136,6 +176,7 @@ pub async fn run() -> Int {
     Some(("validate", sub)) => run_validate(sub)
     Some(("check", sub)) => run_diff(sub, offline=false)
     Some(("plan", sub)) => run_diff(sub, offline=true)
+    Some(("replay", sub)) => run_replay(sub)
     Some((name, _)) => {
       emit_err("Unknown subcommand '\{@core.sanitize_line(name)}'.\n")
       2
@@ -145,18 +186,19 @@ pub async fn run() -> Int {
 
 ///|
 async fn run_validate(matches : @argparse.Matches) -> Int {
-  let format = try @core.parse_format(single(matches, "format", "text")) catch {
+  let format = @core.parse_format(single(matches, "format", "text")) catch {
     err => {
       emit_err(@core.safe_message(err) + "\n")
       return 2
     }
   }
   let path = single(matches, "config", ".moongate.json")
-  match (try @runner.validate_config(path) catch {
-    err => Err(@core.safe_message(err))
-  } noraise {
-    config => Ok(config)
-  }) {
+  match
+    (try @runner.validate_config(path) catch {
+      err => Err(@core.safe_message(err))
+    } noraise {
+      config => Ok(config)
+    }) {
     Ok(config) => {
       emit_out(@core.render_validation(Some(config.rules.length()), [], format))
       0
@@ -182,7 +224,7 @@ let report_end : String = "--- moongate report end ---"
 
 ///|
 async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
-  let format = try @core.parse_format(single(matches, "format", "text")) catch {
+  let format = @core.parse_format(single(matches, "format", "text")) catch {
     err => {
       emit_err(@core.safe_message(err) + "\n")
       return 2
@@ -232,4 +274,25 @@ async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
     )
   }
   report.exit_code()
+}
+
+///|
+async fn run_replay(matches : @argparse.Matches) -> Int {
+  let format = single(matches, "format", "text")
+  if format != "text" && format != "json" {
+    emit_err("replay supports only text and json output.\n")
+    return 2
+  }
+  let report = @runner.replay({
+    cases_path: single(matches, "cases", ".moongate.cases.json"),
+    config_path: single(matches, "config", ".moongate.json"),
+    config_ref: optional(matches, "config-ref"),
+    against: optional(matches, "against"),
+  })
+  if format == "json" {
+    emit_out(report.json.stringify() + "\n")
+  } else {
+    emit_out(report.text)
+  }
+  report.exit_code
 }

@@ -4,11 +4,11 @@
 
 <h1 align="center">Moongate</h1>
 
-Checks a pull request's diff against semantic rules you wrote, using [TypeSafe](https://typesafe.ai) Jev, and reports the results as PR annotations.
+Test what a review rule would see on past pull requests, then run it on new changes with [TypeSafe](https://typesafe.ai) Jev.
 
-Rules are JSON in your repository. Each one is a question with three possible answers (violation, compliant, insufficient_evidence) plus a probability threshold. CI sends the selected diff and the question; the model picks an answer; Moongate applies your thresholds and decides the exit code.
+Write a rule as a question with three possible answers. Moongate selects the relevant patches and companion files, asks Jev, then applies your thresholds. Start in advisory mode. A clean result is useful only if the rule saw the right evidence.
 
-Use it for things a linter can't see: "don't log credentials", "new endpoints need an auth check", "migrations must be reversible". There is no model writing or editing rules, and nothing runs your repository's code.
+[Preview one change](#preview-a-review-without-an-api-key) or [compare policies on saved changes](#test-policy-changes-against-saved-commits) without an API key. Only `check` calls the model. The runner reads committed evidence and never executes the code under review.
 
 ## Example output
 
@@ -187,6 +187,46 @@ The first command tests the local policy. The second uses the committed base pol
 An offline plan exits 2 if any applicable rule cannot prepare its evidence, including an advisory rule. A successful plan exits 0 even when no rule matches. Check the selected paths before trusting a new rule.
 
 For an exact local replay, add `--include-requests --format json`. Each `requests[].body` is the serialized request, including source code and context. Keep this output out of CI logs and shared artifacts. Omitting the flag gives a metadata-only report.
+
+## Test policy changes against saved commits
+
+Run this from a full checkout. Both commands are offline.
+
+```sh
+node dist/moongate.js replay --against origin/main
+node dist/moongate.js replay --format json
+```
+
+The first command compares the working policy with the one at `origin/main` on the same changes. The second checks the candidate alone. Use `--config-ref REF` to pin the candidate and `--config PATH` to select the policy path for both. The cases file comes from the working tree.
+
+A policy can return a green check while looking at the wrong files. On this repository's PR 20, the earlier configuration selected three integration tests and missed the hand-written action entry point. The [saved cases](.moongate.cases.json) now require the entry point alone on that change. Run `node dist/moongate.js replay --against f5366d9` here to see the difference.
+
+Put cases in `.moongate.cases.json` or pass `--cases PATH`. Each case names a pair of Git commits and exactly which rules should send which files. Use full commit IDs for repeatable tests. Fetch the history in CI with `fetch-depth: 0`.
+
+```json
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "entry_point",
+      "base": "f72e7632604699a6ef0a619806e5e9e89f89e6eb",
+      "head": "ef50d4f691ffb24a85327b75ba8805703c96fab3",
+      "expect": {
+        "no_runtime_rule_authoring": {
+          "paths": ["dist/index.js"],
+          "context": []
+        }
+      }
+    }
+  ]
+}
+```
+
+- `paths` lists changed files. `context` lists whole companion files and defaults to an empty list. Order does not matter. An unexpected rule or file fails the test.
+- `"expect": {}` asserts that the change should send no requests. A missing `expect` is allowed only with `--against`, where it means inspect this case without asserting a scope.
+- In a comparison, `+` means newly included, and `-` means removed. For a mismatch the reference is the expected scope. The report also flags changed request bytes, including a different question with identical file selection. A threshold-only edit can change a decision while leaving the request identical.
+- Exit 0 means all candidate assertions held. Exit 1 means a scope mismatch. Exit 2 means invalid input, unavailable history or incomplete candidate evidence. The report shows unavailable evidence in the previous policy separately so a fix can pass.
+- A replay compares selection and serialized requests. It sends nothing to Jev and makes no claim about accuracy. Review changes to the cases alongside changes to the policy. Keep a known mistake, its fix and an unrelated change as controls for any live evaluation.
 
 ## Local use
 
