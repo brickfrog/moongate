@@ -12,7 +12,7 @@ Run these tests in CI without an API key. Keep [live review](docs/live-review.md
 
 ## Try it with no key
 
-Use a full checkout of this branch, Git and Node. The compiled CLI is included. The policy testing commands are available on this branch ahead of the `v0` release tag.
+Run these commands from a full Git clone of Moongate with Node installed. The compiled CLI is included. The examples need the commit history, which a source archive omits.
 
 ```sh
 node dist/moongate.js replay
@@ -123,7 +123,7 @@ A known violation counts as caught only when **every** run catches it. One inter
 
 ## Run keyless CI
 
-Commit the reviewed files. The following workflow uses a pinned feature commit and read-only repository access. Grant no service secrets to this job.
+Commit the reviewed files. This workflow uses Moongate `v0.2.0` with read-only repository access. To follow verified updates within the current major version, use `brickfrog/moongate@v0`. Grant no service secrets to this job.
 
 ```yaml
 name: Review policy tests
@@ -138,7 +138,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: brickfrog/moongate@d2746cf4dce62e5d8d3a73ad3282fbee2010f3fe
+      - uses: brickfrog/moongate@v0.2.0
         with:
           mode: replay
 ```

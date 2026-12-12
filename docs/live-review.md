@@ -15,7 +15,7 @@ By default the CLI reads `.moongate.json` from the working tree. `--config-ref` 
 
 ## Run on trusted pull requests
 
-Use a separate workflow with a TypeSafe repository secret. The example loads the policy from the base commit and reads the proposed change through Git. It skips fork and Dependabot events. Only use a secret-bearing workflow where you trust the people who can edit that workflow. This example uses the feature commit that contains the offline and live modes.
+Use a separate workflow with a TypeSafe repository secret. The example loads the policy from the base commit and reads the proposed change through Git. It skips fork and Dependabot events. Only use a secret-bearing workflow where you trust the people who can edit that workflow.
 
 ```yaml
 name: Advisory review
@@ -38,7 +38,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: brickfrog/moongate@d2746cf4dce62e5d8d3a73ad3282fbee2010f3fe
+      - uses: brickfrog/moongate@v0.2.0
         with:
           mode: check
           base: ${{ github.event.pull_request.base.sha }}
