@@ -1,0 +1,45 @@
+name: Moongate replay
+
+# Only a deliberate revision to this workflow on the isolated trial branch
+# starts an experiment. Normal pushes and pull requests do not use credits.
+on:
+  push:
+    branches: [experiment/jev-self-check]
+    paths: [.github/workflows/replay.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'brickfrog/moongate' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: f5366d9a422ae1fca1fbb45cfa9d2fd247383006
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Replay the published gate on the annotation change
+        env:
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+        run: |
+          node --input-type=commonjs - check --base f72e7632604699a6ef0a619806e5e9e89f89e6eb --head ef50d4f691ffb24a85327b75ba8805703c96fab3 --config-ref f72e7632604699a6ef0a619806e5e9e89f89e6eb --format json <<'JS'
+          const send = globalThis.fetch;
+          let attempts = 0;
+          globalThis.fetch = async (url, options) => {
+            if (++attempts > 1 || url !== 'https://api.typesafe.ai/v1/systemone') {
+              throw new Error('Expected one request to the TypeSafe API');
+            }
+            const response = await send(url, options);
+            console.log('HTTP', response.status);
+            if (response.ok) {
+              const {usage} = await response.clone().json();
+              console.log('Input tokens', Number(usage.input_tokens));
+            }
+            return response;
+          };
+          require('./dist/moongate.js');
+          JS
