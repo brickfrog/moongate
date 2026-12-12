@@ -2,6 +2,34 @@
 let version : String = "0.1.0"
 
 ///|
+fn diff_options(formats : String) -> ArrayView[@argparse.OptionArg] {
+  [
+    @argparse.OptionArg(
+      "base",
+      long="base",
+      about="Base ref or commit (required)",
+      required=true,
+    ),
+    @argparse.OptionArg("head", long="head", about="Head ref or commit (default HEAD)"),
+    @argparse.OptionArg(
+      "config",
+      long="config",
+      about="Configuration path (default .moongate.json)",
+    ),
+    @argparse.OptionArg(
+      "config-ref",
+      long="config-ref",
+      about="Read the configuration from this commit instead of the working tree",
+    ),
+    @argparse.OptionArg(
+      "format",
+      long="format",
+      about=formats,
+    ),
+  ]
+}
+
+///|
 fn build_command() -> @argparse.Command {
   let validate = @argparse.Command(
     "validate",
@@ -29,36 +57,25 @@ fn build_command() -> @argparse.Command {
         about="Also write the JSON report to stderr, framed by \"--- moongate report begin ---\" and \"--- moongate report end ---\" lines because that stream also carries diagnostics",
       ),
     ],
-    options=[
-      @argparse.OptionArg(
-        "base",
-        long="base",
-        about="Base ref or commit (required)",
-        required=true,
-      ),
-      @argparse.OptionArg("head", long="head", about="Head ref or commit (default HEAD)"),
-      @argparse.OptionArg(
-        "config",
-        long="config",
-        about="Configuration path (default .moongate.json)",
-      ),
-      @argparse.OptionArg(
-        "config-ref",
-        long="config-ref",
-        about="Read the configuration from this commit instead of the working tree",
-      ),
-      @argparse.OptionArg(
-        "format",
-        long="format",
-        about="Output format: text, json or github",
+    options=diff_options("Output format: text, json or github"),
+  )
+  let plan = @argparse.Command(
+    "plan",
+    about="Inspect selected paths and request sizes offline",
+    flags=[
+      @argparse.FlagArg(
+        "include-requests",
+        long="include-requests",
+        about="Include complete request bodies with source code (requires --format json)",
       ),
     ],
+    options=diff_options("Output format: text or json"),
   )
   @argparse.Command(
     "moongate",
     about="Semantic CI gatekeeper",
     version=version,
-    subcommands=[validate, check],
+    subcommands=[validate, plan, check],
   )
 }
 
@@ -117,7 +134,8 @@ pub async fn run() -> Int {
       2
     }
     Some(("validate", sub)) => run_validate(sub)
-    Some(("check", sub)) => run_check_command(sub)
+    Some(("check", sub)) => run_diff(sub, offline=false)
+    Some(("plan", sub)) => run_diff(sub, offline=true)
     Some((name, _)) => {
       emit_err("Unknown subcommand '\{@core.sanitize_line(name)}'.\n")
       2
@@ -163,7 +181,7 @@ let report_begin : String = "--- moongate report begin ---"
 let report_end : String = "--- moongate report end ---"
 
 ///|
-async fn run_check_command(matches : @argparse.Matches) -> Int {
+async fn run_diff(matches : @argparse.Matches, offline~ : Bool) -> Int {
   let format = try @core.parse_format(single(matches, "format", "text")) catch {
     err => {
       emit_err(@core.safe_message(err) + "\n")
@@ -179,6 +197,24 @@ async fn run_check_command(matches : @argparse.Matches) -> Int {
   if options.base.is_empty() {
     emit_err("--base is required.\n")
     return 2
+  }
+  if offline {
+    let include_requests = matches.flags.get("include-requests") is Some(true)
+    if format == @core.FormatGithub {
+      emit_err("plan supports only text and json output.\n")
+      return 2
+    }
+    if include_requests && format != @core.FormatJson {
+      emit_err("--include-requests requires --format json.\n")
+      return 2
+    }
+    let prepared = @runner.plan(options)
+    if format == @core.FormatJson {
+      emit_out(prepared.render_json(include_requests~))
+    } else {
+      emit_out(prepared.render_text())
+    }
+    return prepared.exit_code()
   }
   let report = @runner.check(options)
   emit_out(@core.render_report(report, format))

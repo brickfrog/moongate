@@ -173,6 +173,21 @@ Each rule's evidence is one unit, capped at 65536 serialized bytes. Measured aga
 
 The default model is pinned. A response from another version fails the check. Setting `jev-latest` or `jev-preview` explicitly allows the version to change. Recheck your thresholds whenever the answering version changes.
 
+## Preview a review without an API key
+
+From a checkout of this repository, inspect what Moongate would send.
+
+```sh
+node dist/moongate.js plan --base origin/main --head HEAD
+node dist/moongate.js plan --base origin/main --config-ref origin/main --format json
+```
+
+The first command tests the local policy. The second uses the committed base policy, like the Action. Both list each rule's selected paths, context files, unmatched changes, batches and serialized byte counts. A ready batch means the evidence fits. Only `check` asks Jev for a verdict.
+
+An offline plan exits 2 if any applicable rule cannot prepare its evidence, including an advisory rule. A successful plan exits 0 even when no rule matches. Check the selected paths before trusting a new rule.
+
+For an exact local replay, add `--include-requests --format json`. Each `requests[].body` is the serialized request, including source code and context. Keep this output out of CI logs and shared artifacts. Omitting the flag gives a metadata-only report.
+
 ## Local use
 
 ```bash
@@ -184,6 +199,8 @@ _build/native/release/build/cmd/moongate/moongate.exe check --base main --format
 `validate` needs no credential and makes no network call.
 
 ## Development
+
+Use the compiler pinned in [CI](.github/workflows/ci.yml), MoonBit `0.10.13+cbb11c36f`. Run `moon update` on a fresh installation.
 
 ```bash
 moon check --target native && moon check --target js

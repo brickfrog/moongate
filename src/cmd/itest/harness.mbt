@@ -48,6 +48,7 @@ struct Recorded {
   path : String
   auth : String
   body : Json
+  raw_body : String
 }
 
 ///|
@@ -178,7 +179,7 @@ async fn Fixture::serve_one(self : Fixture, conn : @socket.Tcp) -> Unit {
   let body = @json.parse(text) catch {
     _ => Json::string(text)
   }
-  self.requests.push({ verb, path, auth, body })
+  self.requests.push({ verb, path, auth, body, raw_body: text })
   let reply = if self.responses.is_empty() {
     { status: 500, body: "{\"error\":\"no fixture queued\"}", headers: [] }
   } else {

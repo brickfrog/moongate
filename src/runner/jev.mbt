@@ -145,6 +145,23 @@ pub fn json_bytes(value : Json) -> Int {
 }
 
 ///|
+fn question(rule : @core.Rule) -> Json {
+  let criteria : Map[String, Json] = Map([])
+  criteria[@core.label_violation] = Json::string(rule.question.violation)
+  criteria[@core.label_compliant] = Json::string(rule.question.compliant)
+  criteria[@core.label_insufficient] = Json::string(
+    rule.question.insufficient_evidence,
+  )
+  Json::object({
+    "type": Json::string("choice"),
+    "instructions": Json::string(
+      prompt_preamble + "\n" + rule.question.instructions,
+    ),
+    "criteria": Json::object(criteria),
+  })
+}
+
+///|
 /// Builds the request body for one batch.
 pub fn build_request(
   model : String,
@@ -153,19 +170,7 @@ pub fn build_request(
 ) -> Json {
   let questions : Map[String, Json] = Map([])
   for rule in rules {
-    let criteria : Map[String, Json] = Map([])
-    criteria[@core.label_violation] = Json::string(rule.question.violation)
-    criteria[@core.label_compliant] = Json::string(rule.question.compliant)
-    criteria[@core.label_insufficient] = Json::string(
-      rule.question.insufficient_evidence,
-    )
-    questions[rule.id] = Json::object({
-      "type": Json::string("choice"),
-      "instructions": Json::string(
-        prompt_preamble + "\n" + rule.question.instructions,
-      ),
-      "criteria": Json::object(criteria),
-    })
+    questions[rule.id] = question(rule)
   }
   Json::object({
     "model": Json::string(model),
@@ -175,26 +180,17 @@ pub fn build_request(
 }
 
 ///|
-/// Posts one batch and returns the validated answers.
-pub async fn evaluate(
-  model : String,
-  state : Json,
-  rules : ArrayView[@core.Rule],
-) -> @core.JevResponse raise {
+/// The plan owns the exact serialized body, including question order.
+async fn evaluate_batch(model : String, batch : Batch) -> @core.JevResponse raise {
   let key = api_key()
   let origin = base_url()
-  let body = build_request(model, state, rules).stringify()
-  if @utf8.encode(body).length() > max_request_bytes {
+  if batch.bytes > max_request_bytes {
     raise @core.GateError(
       "Evaluation request exceeds the \{max_request_bytes} byte budget.",
     )
   }
-  let ids : Array[String] = []
-  for rule in rules {
-    ids.push(rule.id)
-  }
-  let text = post_json(origin, key, body)
-  let response = @core.decode_response(text, ids)
+  let text = post_json(origin, key, batch.body)
+  let response = @core.decode_response(text, batch.ids)
   // Only documented moving aliases opt in to a different response model.
   // Never silently reuse a pinned policy's thresholds on another version.
   if model != "jev-latest" && model != "jev-preview" && response.model != model {
