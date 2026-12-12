@@ -131,55 +131,71 @@ function parseReport(stderr) {
   }
 }
 
-function annotationsOf(report) {
-  const out = [];
-  for (const result of report.results) {
-    if (result.status === "compliant" || result.status === "not_applicable") continue;
-    const level = result.status === "violation" && result.severity === "blocking" ? "failure"
-      : result.status === "error" && result.severity === "blocking" ? "failure"
-      : "warning";
-    const verdict = result.status === "violation" ? "[violation]"
-      : result.status === "review" ? "[needs review]"
-      : "[not evaluated]";
-    let body = verdict + " " + result.message;
-    if (result.source) body += "\n\nRule source: " + result.source;
-    if (result.answer) {
-      const p = result.answer.probabilities[result.answer.choice];
-      body += "\n\nModel answer: " + result.answer.choice
-        + " (p=" + p.toFixed(3) + ", confidence=" + result.answer.confidence.toFixed(3) + ")";
-    }
-    if (result.detail) body += "\n\n" + result.detail;
-    // A rule judges a change, not a line, so every annotation points at the
-    // first path it selected without inventing a line number.
-    const file = result.paths.length > 0 ? result.paths[0] : ".moongate.json";
-    out.push({
-      path: file,
-      start_line: 1,
-      end_line: 1,
-      annotation_level: level,
-      title: "moongate: " + result.id,
-      message: body,
-    });
+function resultText(result) {
+  const lines = [];
+  if (result.status === "violation") {
+    lines.push("[violation] " + result.message);
+  } else {
+    lines.push(result.status === "review" ? "[needs review]" : "[not evaluated]");
   }
-  return out;
+  if (result.detail) lines.push(result.detail);
+  if (result.source) lines.push("Rule source: " + result.source);
+  if (result.answer) {
+    const p = result.answer.probabilities[result.answer.choice];
+    lines.push("Model answer: " + result.answer.choice
+      + " (p=" + p.toFixed(3) + ", confidence=" + result.answer.confidence.toFixed(3) + ")");
+  }
+  return lines.join("\n");
+}
+
+function hasFileAnchor(result) {
+  return result.status === "violation" && result.paths.length === 1;
+}
+
+function annotationsOf(report) {
+  // GitHub requires line coordinates. Only anchor an accepted finding to
+  // a single selected file and explicitly identify it as a file-level result.
+  return report.results.filter(hasFileAnchor).map((result) => ({
+    path: result.paths[0],
+    start_line: 1,
+    end_line: 1,
+    annotation_level: result.severity === "blocking" ? "failure" : "warning",
+    title: "moongate: " + result.id,
+    message: resultText(result) + "\n\nLine 1 anchors this file-level finding.",
+  }));
 }
 
 function summaryOf(report) {
   const counts = {};
   const models = new Set();
+  const details = [];
   for (const result of report.results) {
     if (result.model) models.add(result.model);
     counts[result.status] = (counts[result.status] || 0) + 1;
+    if (result.status === "compliant" || result.status === "not_applicable" || hasFileAnchor(result)) continue;
+    const paths = result.paths.length ? "\nSelected paths: " + result.paths.join(", ") : "";
+    details.push(result.id + " " + resultText(result) + paths);
   }
   const parts = Object.keys(counts).sort().map((k) => counts[k] + " " + k);
+  const code = (value) => "`" + value.replace(/[`\r\n]/g, " ") + "`";
   let text = "**" + report.conclusion + "** (exit " + report.exit_code + ")\n\n"
     + (parts.length > 0 ? parts.join(", ") : "no rules evaluated") + "\n\n"
-    + "Requested model: `" + report.requested_model + "`\n";
+    + "Requested model: " + code(report.requested_model) + "\n";
   if (models.size > 0) {
-    text += "\nAnswered by: " + Array.from(models, (m) => "`" + m + "`").join(", ") + "\n";
+    text += "\nAnswered by: " + Array.from(models, code).join(", ") + "\n";
   }
-  if (report.errors.length > 0) {
-    text += "\nErrors:\n" + report.errors.map((e) => "- " + e).join("\n") + "\n";
+  // Keep repository strings in indented code blocks. Bound the check summary
+  // without truncating any accepted annotation or the full workflow log.
+  const block = (value) => "    " + value.replace(/\r\n?|\n/g, "\n    ");
+  if (report.errors.length) {
+    text += "\nErrors\n\n" + report.errors.map(block).join("\n") + "\n";
+  }
+  if (details.length) {
+    text += "\nChange-level results\n\n" + details.map(block).join("\n\n") + "\n";
+  }
+  if (Buffer.byteLength(text) > 64000) {
+    text = Buffer.from(text).subarray(0, 63700).toString("utf8")
+      + "\n\nSee the workflow log for the full report.\n";
   }
   return text;
 }

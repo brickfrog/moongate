@@ -17,7 +17,7 @@ Write a rule as a question with three possible answers. Moongate selects the rel
 ::notice title=moongate::conclusion advisory (exit 0)
 ```
 
-The leading `[violation]` / `[needs review]` / `[not evaluated]` is Moongate's verdict after thresholds. The trailing `choice=` is the model's raw answer. They differ when an answer lands below a threshold.
+The leading `[violation]` / `[needs review]` / `[not evaluated]` is Moongate's verdict after thresholds. The trailing `choice=` is the model's raw answer. They differ when an answer lands below a threshold. A review names the failed threshold or missing evidence. Only a violation shows the configured finding text. The JSON report retains the original rule message in every result.
 
 ## Setup
 
@@ -120,9 +120,9 @@ If a rule can't be evaluated (unrepresentable evidence, evidence over the size b
 
 ## Check runs
 
-Without `github-token`, results are workflow log annotations. They show up in the job log and in the PR's Files tab, and the job's own pass or fail is the only status.
+Without `github-token`, results appear in the workflow log and the job exit code determines the status.
 
-With a token that has `checks:write`, Moongate also publishes a check run named "Moongate": its own entry in the PR checks list, a summary, per-file annotations, and a re-run button. Branch protection can require it by name. Add `permissions: checks: write` to the job and pass `${{ secrets.GITHUB_TOKEN }}`.
+With a token that has `checks:write`, Moongate also publishes a check run named "Moongate": its own entry in the PR checks list, a summary, file-level annotations and a re-run button. Branch protection can require it by name. Add `permissions: checks: write` to the job and pass `${{ secrets.GITHUB_TOKEN }}`.
 
 If you register a GitHub App and mint an installation token, the check run appears under that app's name and avatar instead of github-actions:
 
@@ -146,7 +146,9 @@ If you register a GitHub App and mint an installation token, the check run appea
 
 The App route costs more setup, not less: you register the App, install it, and store its private key and id alongside the TypeSafe key. What it buys is presentation and control, a distinct identity in the checks list and a check that branch protection can require. It does not remove any secret, does not move compute off the consumer's runner, and does not make fork PRs work. Everything still runs in the caller's CI.
 
-The check run's conclusion follows the exit code: 0 is success, 1 is failure, 2 is action_required. Findings are published in batches of at most 50 annotations; an overflow check remains in progress until the final batch is accepted. Publishing uses the same single evaluation that produced the annotations, so enabling it costs no extra model calls. If publishing fails, the job fails with exit 2 rather than reporting a result nobody can see.
+Reviews, unavailable evidence and multi-file violations appear in the summary with the relevant paths. For an accepted violation with one selected path, line 1 anchors a file-level annotation. The model has no line-location output.
+
+The check run follows the exit code. 0 is success, 1 is failure, 2 is action_required. Findings are published in batches of at most 50 annotations; an overflow check remains in progress until the final batch is accepted. Publishing uses the same single evaluation that produced the annotations, so enabling it costs no extra model calls. If publishing fails, the job fails with exit 2 rather than reporting a result nobody can see.
 
 ## What gets sent
 

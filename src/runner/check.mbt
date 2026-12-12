@@ -70,6 +70,11 @@ pub async fn check(options : CheckOptions) -> @core.Report {
               status,
               model: Some(response.model),
               answer: Some(answer),
+              detail: if status == @core.StatusReview {
+                Some(review_reason(rule, answer))
+              } else {
+                None
+              },
             })
           }
         }
@@ -117,4 +122,20 @@ async fn read_local_text(path : String, what : String) -> String {
 /// Validates a configuration file without touching Git or the network.
 pub async fn validate_config(path : String) -> @core.Config {
   @core.parse_config(read_local_config(path))
+}
+
+///|
+fn review_reason(rule : @core.Rule, answer : @core.ChoiceAnswer) -> String {
+  if answer.choice == @core.label_insufficient {
+    return "The supplied evidence did not settle this rule."
+  }
+  let limits = rule.thresholds
+  let reasons : Array[String] = []
+  if answer.probability_of(answer.choice) < limits.min_probability {
+    reasons.push("probability below \{limits.min_probability}")
+  }
+  if answer.confidence < limits.min_confidence {
+    reasons.push("confidence below \{limits.min_confidence}")
+  }
+  "The answer needs review (" + reasons.join(" and ") + ")."
 }
